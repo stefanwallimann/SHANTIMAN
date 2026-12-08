@@ -1,0 +1,53 @@
+import { Injectable } from '@nestjs/common';
+import { InjectRepository } from '@nestjs/typeorm';
+
+import * as bcrypt from 'bcrypt';
+import { Repository } from 'typeorm';
+
+import { User } from './entities/user.entity.js';
+import { CreateUserDto } from './dto/create-user.dto.js';
+
+@Injectable()
+export class UsersService {
+  constructor(
+    @InjectRepository(User)
+    private readonly usersRepository: Repository<User>,
+  ) {}
+
+  async findAll() {
+    const users = await this.usersRepository.find({
+      relations: {
+        roles: true,
+      },
+    });
+
+    return users.map(({ passwordHash, ...user }) => user);
+  }
+
+  async create(createUserDto: CreateUserDto) {
+    const passwordHash = await bcrypt.hash(
+      createUserDto.password,
+      12,
+    );
+
+    const user = this.usersRepository.create({
+      email: createUserDto.email,
+      firstName: createUserDto.firstName,
+      lastName: createUserDto.lastName,
+      passwordHash,
+    });
+
+    return this.usersRepository.save(user);
+  }
+
+  async findByEmail(email: string) {
+    return this.usersRepository.findOne({
+      where: {
+        email,
+      },
+      relations: {
+        roles: true,
+      },
+    });
+  }
+}

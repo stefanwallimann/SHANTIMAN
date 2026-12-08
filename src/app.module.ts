@@ -1,24 +1,47 @@
 import { Module } from '@nestjs/common';
+import { ConfigModule } from '@nestjs/config';
 import { TypeOrmModule } from '@nestjs/typeorm';
+
 import { AppController } from './app.controller.js';
 import { AppService } from './app.service.js';
+
 import { User } from './users/entities/user.entity.js';
 import { UserProfile } from './users/entities/user-profile.entity.js';
 import { Address } from './users/entities/address.entity.js';
+
 import { UserSecurity } from './auth/entities/user-security.entity.js';
+
 import { Role } from './roles/entities/role.entity.js';
 import { Permission } from './permissions/entities/permission.entity.js';
+import { UsersModule } from './users/users.module.js';
+
 @Module({
   imports: [
+    ConfigModule.forRoot({
+      isGlobal: true,
+    }),
+
     TypeOrmModule.forRoot({
       type: 'postgres',
-      host: 'postgres',
-      port: 5432,
-      username: 'postgres',
-      password: 'geheim',
-      database: 'shantiman_dev',
+
+host: process.env.DB_HOST,
+port: Number(process.env.DB_PORT),
+
+username: process.env.DB_USER,
+password: process.env.DB_PASSWORD,
+
+database: process.env.DB_NAME,
+//      host: 'postgres',
+//      port: 5432,
+//
+//      username: 'postgres',
+//      password: 'geheim',
+//
+//     database: 'shantiman_dev',
+
       synchronize: true,
       logging: true,
+
       entities: [
         User,
         UserProfile,
@@ -28,8 +51,12 @@ import { Permission } from './permissions/entities/permission.entity.js';
         Permission,
       ],
     }),
+
+    UsersModule,
   ],
+
   controllers: [AppController],
+
   providers: [AppService],
 })
 export class AppModule {}
