@@ -14,6 +14,7 @@ import { UserSecurity } from './auth/entities/user-security.entity.js';
 import { Role } from './roles/entities/role.entity.js';
 import { Permission } from './permissions/entities/permission.entity.js';
 import { UsersModule } from './users/users.module.js';
+import { AuthModule } from './auth/auth.module.js';
 
 @Module({
   imports: [
@@ -53,6 +54,8 @@ database: process.env.DB_NAME,
     }),
 
     UsersModule,
+
+    AuthModule,
   ],
 
   controllers: [AppController],
