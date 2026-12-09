@@ -13,8 +13,23 @@ import { UserSecurity } from './auth/entities/user-security.entity.js';
 
 import { Role } from './roles/entities/role.entity.js';
 import { Permission } from './permissions/entities/permission.entity.js';
+
+import { Tenant } from './tenants/entities/tenant.entity.js';
+import { TenantSettings } from './tenants/entities/tenant-settings.entity.js';
+import { TenantLocation } from './tenants/entities/tenant-location.entity.js';
+import { TenantStaff } from './tenants/entities/tenant-staff.entity.js';
+
+import { Course } from './courses/entities/course.entity.js';
+
+import { CourseSession } from './course-sessions/entities/course-session.entity.js';
+
 import { UsersModule } from './users/users.module.js';
 import { AuthModule } from './auth/auth.module.js';
+
+import { CoursesModule } from './courses/courses.module.js';
+import { CourseSessionsModule } from './course-sessions/course-sessions.module.js';
+
+import { TenantsModule } from './tenants/tenants.module.js';
 
 @Module({
   imports: [
@@ -25,41 +40,56 @@ import { AuthModule } from './auth/auth.module.js';
     TypeOrmModule.forRoot({
       type: 'postgres',
 
-host: process.env.DB_HOST,
-port: Number(process.env.DB_PORT),
+      host: process.env.DB_HOST,
+      port: Number(process.env.DB_PORT),
 
-username: process.env.DB_USER,
-password: process.env.DB_PASSWORD,
+      username: process.env.DB_USER,
+      password: process.env.DB_PASSWORD,
 
-database: process.env.DB_NAME,
-//      host: 'postgres',
-//      port: 5432,
-//
-//      username: 'postgres',
-//      password: 'geheim',
-//
-//     database: 'shantiman_dev',
+      database: process.env.DB_NAME,
 
-      synchronize: true,
+      synchronize: false,
+
       logging: true,
 
       entities: [
         User,
         UserProfile,
         Address,
+
         UserSecurity,
+
         Role,
         Permission,
+
+        Tenant,
+        TenantSettings,
+        TenantLocation,
+        TenantStaff,
+
+        Course,
+
+        CourseSession,
       ],
     }),
 
     UsersModule,
 
     AuthModule,
+
+    TenantsModule,
+
+    CoursesModule,
+
+    CourseSessionsModule,
   ],
 
-  controllers: [AppController],
+  controllers: [
+    AppController,
+  ],
 
-  providers: [AppService],
+  providers: [
+    AppService,
+  ],
 })
 export class AppModule {}
