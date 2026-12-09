@@ -17,11 +17,15 @@ export class UsersService {
   async findAll() {
     const users = await this.usersRepository.find({
       relations: {
-        roles: true,
+        roles: {
+          permissions: true,
+        },
       },
     });
 
-    return users.map(({ passwordHash, ...user }) => user);
+    return users.map(
+      ({ passwordHash, ...user }) => user,
+    );
   }
 
   async create(createUserDto: CreateUserDto) {
@@ -46,7 +50,9 @@ export class UsersService {
         email,
       },
       relations: {
-        roles: true,
+        roles: {
+          permissions: true,
+        },
       },
     });
   }
