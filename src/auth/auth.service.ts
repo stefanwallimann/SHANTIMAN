@@ -39,6 +39,7 @@ export class AuthService {
     const payload = {
       sub: user.id,
       email: user.email,
+      roles: user.roles.map(role => role.name),
     };
 
     const accessToken =

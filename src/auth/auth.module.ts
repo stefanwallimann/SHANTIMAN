@@ -10,6 +10,9 @@ import { JwtStrategy } from './strategies/jwt.strategy.js';
 
 import { UsersModule } from '../users/users.module.js';
 
+import { RolesGuard } from './guards/roles.guard.js';
+
+
 @Module({
   imports: [
     UsersModule,
@@ -27,6 +30,7 @@ import { UsersModule } from '../users/users.module.js';
   providers: [
     AuthService,
     JwtStrategy,
+    RolesGuard,
   ],
 
   controllers: [

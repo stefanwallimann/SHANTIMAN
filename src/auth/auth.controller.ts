@@ -11,6 +11,9 @@ import { AuthService } from './auth.service.js';
 import { LoginDto } from './dto/login.dto.js';
 
 import { JwtAuthGuard } from './guards/jwt-auth.guard.js';
+import { RolesGuard } from './guards/roles.guard.js';
+
+import { Roles } from './decorators/roles.decorator.js';
 
 @Controller('auth')
 export class AuthController {
@@ -33,5 +36,16 @@ export class AuthController {
   getProfile(@Req() req: any) {
     return req.user;
   }
-}
 
+  @UseGuards(
+    JwtAuthGuard,
+    RolesGuard,
+  )
+  @Roles('SUPER_ADMIN')
+  @Get('admin')
+  getAdminArea() {
+    return {
+      message: 'Welcome SUPER_ADMIN',
+    };
+  }
+}
