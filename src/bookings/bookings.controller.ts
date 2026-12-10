@@ -5,11 +5,8 @@ import {
   Param,
   Patch,
   Post,
-  Req,
   UseGuards,
 } from '@nestjs/common';
-
-import type { Request } from 'express';
 
 import { BookingsService }
   from './bookings.service.js';
@@ -26,8 +23,11 @@ import { PermissionsGuard }
 import { Permissions }
   from '../auth/decorators/permissions.decorator.js';
 
-import { AuthUser }
-  from '../auth/interfaces/auth-user.interface.js';
+import { TenantId }
+  from '../auth/decorators/tenant-id.decorator.js';
+
+import { UserId }
+  from '../auth/decorators/user-id.decorator.js';
 
 @Controller('bookings')
 @UseGuards(
@@ -43,28 +43,26 @@ export class BookingsController {
   @Permissions('bookings.read')
   @Get()
   async findAll(
-    @Req() req: Request,
+    @TenantId()
+    tenantId: string,
   ) {
-    const user =
-      req.user as AuthUser;
-
     return this.bookingsService.findByTenant(
-      user.tenantId,
+      tenantId,
     );
   }
 
   @Permissions('bookings.read')
   @Get(':id')
   async findOne(
-    @Param('id') id: string,
-    @Req() req: Request,
-  ) {
-    const user =
-      req.user as AuthUser;
+    @Param('id')
+    id: string,
 
+    @TenantId()
+    tenantId: string,
+  ) {
     return this.bookingsService.findOne(
       id,
-      user.tenantId,
+      tenantId,
     );
   }
 
@@ -74,32 +72,31 @@ export class BookingsController {
     @Body()
     dto: CreateBookingDto,
 
-    @Req()
-    req: Request,
-  ) {
-    const user =
-      req.user as AuthUser;
+    @TenantId()
+    tenantId: string,
 
+    @UserId()
+    userId: string,
+  ) {
     return this.bookingsService.create(
       dto,
-      user.tenantId,
+      tenantId,
+      userId,
     );
   }
 
   @Permissions('bookings.cancel')
   @Patch(':id/cancel')
   async cancel(
-    @Param('id') id: string,
+    @Param('id')
+    id: string,
 
-    @Req()
-    req: Request,
+    @TenantId()
+    tenantId: string,
   ) {
-    const user =
-      req.user as AuthUser;
-
     return this.bookingsService.cancel(
       id,
-      user.tenantId,
+      tenantId,
     );
   }
 }

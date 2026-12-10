@@ -4,11 +4,8 @@ import {
   Get,
   Param,
   Post,
-  Req,
   UseGuards,
 } from '@nestjs/common';
-
-import type { Request } from 'express';
 
 import { CoursesService }
   from './courses.service.js';
@@ -25,8 +22,8 @@ import { PermissionsGuard }
 import { Permissions }
   from '../auth/decorators/permissions.decorator.js';
 
-import { AuthUser }
-  from '../auth/interfaces/auth-user.interface.js';
+import { TenantId }
+  from '../auth/decorators/tenant-id.decorator.js';
 
 @Controller('courses')
 export class CoursesController {
@@ -42,13 +39,11 @@ export class CoursesController {
   @Permissions('courses.read')
   @Get()
   async findAll(
-    @Req() req: Request,
+    @TenantId()
+    tenantId: string,
   ) {
-    const user =
-      req.user as AuthUser;
-
     return this.coursesService.findByTenant(
-      user.tenantId,
+      tenantId,
     );
   }
 
@@ -59,15 +54,15 @@ export class CoursesController {
   @Permissions('courses.read')
   @Get(':id')
   async findOne(
-    @Param('id') id: string,
-    @Req() req: Request,
-  ) {
-    const user =
-      req.user as AuthUser;
+    @Param('id')
+    id: string,
 
+    @TenantId()
+    tenantId: string,
+  ) {
     return this.coursesService.findOne(
       id,
-      user.tenantId,
+      tenantId,
     );
   }
 
@@ -79,17 +74,15 @@ export class CoursesController {
   @Post()
   async create(
     @Body()
-    createCourseDto: CreateCourseDto,
+    createCourseDto:
+      CreateCourseDto,
 
-    @Req()
-    req: Request,
+    @TenantId()
+    tenantId: string,
   ) {
-    const user =
-      req.user as AuthUser;
-
     return this.coursesService.create(
       createCourseDto,
-      user.tenantId,
+      tenantId,
     );
   }
 }

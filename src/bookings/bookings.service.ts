@@ -45,12 +45,15 @@ export class BookingsService {
   async create(
     dto: CreateBookingDto,
     tenantId: string,
+    userId: string,
   ) {
     const booking =
       this.bookingsRepository.create({
         ...dto,
 
         tenantId,
+
+        userId,
 
         status: 'BOOKED',
 

@@ -1,15 +1,31 @@
-import { Test, TestingModule } from '@nestjs/testing';
-import { AuthController } from './auth.controller.js';
+import { Test } from '@nestjs/testing';
+
+import { AuthController }
+  from './auth.controller.js';
+
+import { AuthService }
+  from './auth.service.js';
 
 describe('AuthController', () => {
   let controller: AuthController;
 
   beforeEach(async () => {
-    const module: TestingModule = await Test.createTestingModule({
-      controllers: [AuthController],
-    }).compile();
+    const module =
+      await Test.createTestingModule({
+        controllers: [
+          AuthController,
+        ],
 
-    controller = module.get<AuthController>(AuthController);
+        providers: [
+          {
+            provide: AuthService,
+            useValue: {},
+          },
+        ],
+      }).compile();
+
+    controller =
+      module.get(AuthController);
   });
 
   it('should be defined', () => {
