@@ -35,6 +35,14 @@ import {
 } from '../memberships/entities/membership-transaction.entity.js';
 
 import {
+  Course,
+} from '../courses/entities/course.entity.js';
+
+import {
+  CourseSession,
+} from '../course-sessions/entities/course-session.entity.js';
+
+import {
   MembershipStatus,
 } from '../memberships/enums/membership-status.enum.js';
 
@@ -83,6 +91,18 @@ constructor(
     )
     private readonly transactionsRepository:
       Repository<MembershipTransaction>,
+
+    @InjectRepository(
+      Course,
+    )
+    private readonly coursesRepository:
+      Repository<Course>,
+
+    @InjectRepository(
+      CourseSession,
+    )
+    private readonly sessionsRepository:
+      Repository<CourseSession>,
   ) {}
 
 
@@ -440,5 +460,65 @@ constructor(
       },
     });
   }
+
+
+
+  async getPopularCourses(
+    tenantId: string,
+  ) {
+
+    return this.attendancesRepository
+      .createQueryBuilder('a')
+
+      .innerJoin(
+        'course_sessions',
+        's',
+        's.id = a.session_id',
+      )
+
+      .innerJoin(
+        'courses',
+        'c',
+        'c.id = s.course_id',
+      )
+
+      .select(
+        'c.id',
+        'courseId',
+      )
+
+      .addSelect(
+        'c.title',
+        'title',
+      )
+
+      .addSelect(
+        'COUNT(*)',
+        'attendances',
+      )
+
+      .where(
+        'a.tenant_id = :tenantId',
+        { tenantId },
+      )
+
+      .groupBy(
+        'c.id',
+      )
+
+      .addGroupBy(
+        'c.title',
+      )
+
+      .orderBy(
+        'attendances',
+        'DESC',
+      )
+
+      .limit(10)
+
+      .getRawMany();
+  }
+
 
 }

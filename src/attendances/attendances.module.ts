@@ -25,6 +25,14 @@ import {
 } from '../memberships/entities/membership-transaction.entity.js';
 
 import {
+  Course,
+} from '../courses/entities/course.entity.js';
+
+import {
+  CourseSession,
+} from '../course-sessions/entities/course-session.entity.js';
+
+import {
   AttendancesController,
 } from './attendances.controller.js';
 
@@ -41,6 +49,9 @@ import {
       Membership,
       MembershipProduct,
       MembershipTransaction,
+
+      Course,
+      CourseSession,
     ]),
   ],
 

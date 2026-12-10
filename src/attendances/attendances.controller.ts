@@ -119,4 +119,23 @@ export class AttendancesController {
     };
   }
 
+
+
+  @Permissions(
+    'bookings.read',
+  )
+  @Get(
+    'stats/popular-courses',
+  )
+  async popularCourses(
+    @TenantId()
+    tenantId: string,
+  ) {
+    return this.service
+      .getPopularCourses(
+        tenantId,
+      );
+  }
+
+
 }
