@@ -99,4 +99,24 @@ export class AttendancesController {
     );
   }
 
+
+  @Permissions('bookings.read')
+  @Get('usage/:membershipId')
+  async getUsage(
+    @Param('membershipId')
+    membershipId: string,
+
+    @TenantId()
+    tenantId: string,
+  ) {
+    return {
+      count:
+        await this.service.getUsageCount(
+          membershipId,
+          tenantId,
+          this.service.getCurrentMonthStart(),
+        ),
+    };
+  }
+
 }
