@@ -25,6 +25,15 @@ import { Course } from './courses/entities/course.entity.js';
 import { CourseSession } from './course-sessions/entities/course-session.entity.js';
 import { Booking } from './bookings/entities/booking.entity.js';
 
+import { MembershipProduct }
+  from './memberships/entities/membership-product.entity.js';
+
+import { Membership }
+  from './memberships/entities/membership.entity.js';
+
+import { MembershipTransaction }
+  from './memberships/entities/membership-transaction.entity.js';
+
 import { UsersModule } from './users/users.module.js';
 import { AuthModule } from './auth/auth.module.js';
 
@@ -33,6 +42,12 @@ import { TenantsModule } from './tenants/tenants.module.js';
 import { CoursesModule } from './courses/courses.module.js';
 import { CourseSessionsModule } from './course-sessions/course-sessions.module.js';
 import { BookingsModule } from './bookings/bookings.module.js';
+
+import { MembershipProductsModule }
+  from './membership-products/membership-products.module.js';
+
+import { MembershipsModule }
+  from './memberships/memberships.module.js';
 
 @Module({
   imports: [
@@ -73,24 +88,25 @@ import { BookingsModule } from './bookings/bookings.module.js';
         TenantUserRole,
 
         Course,
-
         CourseSession,
-
         Booking,
+
+        MembershipProduct,
+        Membership,
+        MembershipTransaction,
       ],
     }),
 
     UsersModule,
-
     AuthModule,
-
     TenantsModule,
 
     CoursesModule,
-
     CourseSessionsModule,
-
     BookingsModule,
+
+    MembershipProductsModule,
+    MembershipsModule,
   ],
 
   controllers: [
