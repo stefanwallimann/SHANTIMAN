@@ -5,8 +5,11 @@ import {
   Param,
   Patch,
   Post,
+  Req,
   UseGuards,
 } from '@nestjs/common';
+
+import type { Request } from 'express';
 
 import { BookingsService }
   from './bookings.service.js';
@@ -23,6 +26,9 @@ import { PermissionsGuard }
 import { Permissions }
   from '../auth/decorators/permissions.decorator.js';
 
+import { AuthUser }
+  from '../auth/interfaces/auth-user.interface.js';
+
 @Controller('bookings')
 @UseGuards(
   JwtAuthGuard,
@@ -36,26 +42,47 @@ export class BookingsController {
 
   @Permissions('bookings.read')
   @Get()
-  async findAll() {
-    return this.bookingsService.findAll();
+  async findAll(
+    @Req() req: Request,
+  ) {
+    const user =
+      req.user as AuthUser;
+
+    return this.bookingsService.findByTenant(
+      user.tenantId,
+    );
   }
 
   @Permissions('bookings.read')
   @Get(':id')
   async findOne(
     @Param('id') id: string,
+    @Req() req: Request,
   ) {
-    return this.bookingsService.findOne(id);
+    const user =
+      req.user as AuthUser;
+
+    return this.bookingsService.findOne(
+      id,
+      user.tenantId,
+    );
   }
 
   @Permissions('bookings.create')
   @Post()
   async create(
     @Body()
-    createBookingDto: CreateBookingDto,
+    dto: CreateBookingDto,
+
+    @Req()
+    req: Request,
   ) {
+    const user =
+      req.user as AuthUser;
+
     return this.bookingsService.create(
-      createBookingDto,
+      dto,
+      user.tenantId,
     );
   }
 
@@ -63,7 +90,16 @@ export class BookingsController {
   @Patch(':id/cancel')
   async cancel(
     @Param('id') id: string,
+
+    @Req()
+    req: Request,
   ) {
-    return this.bookingsService.cancel(id);
+    const user =
+      req.user as AuthUser;
+
+    return this.bookingsService.cancel(
+      id,
+      user.tenantId,
+    );
   }
 }

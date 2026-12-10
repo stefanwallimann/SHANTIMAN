@@ -17,30 +17,40 @@ export class CourseSessionsService {
       Repository<CourseSession>,
   ) {}
 
-  async findAll() {
+  async findByTenant(
+    tenantId: string,
+  ) {
     return this.sessionsRepository.find({
+      where: {
+        tenantId,
+      },
       order: {
         startAt: 'ASC',
       },
     });
   }
 
-  async findOne(id: string) {
+  async findOne(
+    id: string,
+    tenantId: string,
+  ) {
     return this.sessionsRepository.findOne({
       where: {
         id,
+        tenantId,
       },
     });
   }
 
   async create(
-    createCourseSessionDto:
-      CreateCourseSessionDto,
+    dto: CreateCourseSessionDto,
+    tenantId: string,
   ) {
     const session =
-      this.sessionsRepository.create(
-        createCourseSessionDto,
-      );
+      this.sessionsRepository.create({
+        ...dto,
+        tenantId,
+      });
 
     return this.sessionsRepository.save(
       session,

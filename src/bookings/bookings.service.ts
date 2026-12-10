@@ -17,29 +17,43 @@ export class BookingsService {
       Repository<Booking>,
   ) {}
 
-  async findAll() {
+  async findByTenant(
+    tenantId: string,
+  ) {
     return this.bookingsRepository.find({
+      where: {
+        tenantId,
+      },
       order: {
         bookedAt: 'DESC',
       },
     });
   }
 
-  async findOne(id: string) {
+  async findOne(
+    id: string,
+    tenantId: string,
+  ) {
     return this.bookingsRepository.findOne({
       where: {
         id,
+        tenantId,
       },
     });
   }
 
   async create(
-    createBookingDto: CreateBookingDto,
+    dto: CreateBookingDto,
+    tenantId: string,
   ) {
     const booking =
       this.bookingsRepository.create({
-        ...createBookingDto,
+        ...dto,
+
+        tenantId,
+
         status: 'BOOKED',
+
         bookedAt: new Date(),
       });
 
@@ -48,10 +62,16 @@ export class BookingsService {
     );
   }
 
-  async cancel(id: string) {
+  async cancel(
+    id: string,
+    tenantId: string,
+  ) {
     const booking =
       await this.bookingsRepository.findOne({
-        where: { id },
+        where: {
+          id,
+          tenantId,
+        },
       });
 
     if (!booking) {
