@@ -43,6 +43,10 @@ import {
 } from '../course-sessions/entities/course-session.entity.js';
 
 import {
+  User,
+} from '../users/entities/user.entity.js';
+
+import {
   MembershipStatus,
 } from '../memberships/enums/membership-status.enum.js';
 
@@ -103,6 +107,12 @@ constructor(
     )
     private readonly sessionsRepository:
       Repository<CourseSession>,
+
+    @InjectRepository(
+      User,
+    )
+    private readonly usersRepository:
+      Repository<User>,
   ) {}
 
 
@@ -512,6 +522,441 @@ constructor(
 
       .orderBy(
         'attendances',
+        'DESC',
+      )
+
+      .limit(10)
+
+      .getRawMany();
+  }
+
+
+
+
+  async getOccupancyStats(
+    tenantId: string,
+  ) {
+    return this.attendancesRepository
+      .createQueryBuilder('a')
+
+      .innerJoin(
+        'course_sessions',
+        's',
+        's.id = a.session_id',
+      )
+
+      .innerJoin(
+        'courses',
+        'c',
+        'c.id = s.course_id',
+      )
+
+      .select(
+        'c.title',
+        'courseTitle',
+      )
+
+      .addSelect(
+        'COUNT(a.id)',
+        'attendees',
+      )
+
+      .addSelect(
+        'AVG(s.max_participants)',
+        'capacity',
+      )
+
+      .addSelect(
+        'ROUND((COUNT(a.id)::numeric / NULLIF(AVG(s.max_participants),0)::numeric) * 100, 2)',
+        'occupancyPercent',
+      )
+
+      .where(
+        'a.tenant_id = :tenantId',
+        {
+          tenantId,
+        },
+      )
+
+      .andWhere(
+        'a.status = :status',
+        {
+          status: "COMPLETED",
+        },
+      )
+
+      .groupBy(
+        'c.title',
+      )
+
+      .orderBy(
+        'attendees',
+        'DESC',
+      )
+
+      .getRawMany();
+  }
+
+
+
+
+  
+async getTopMembers(
+    tenantId: string,
+    period: string = 'month',
+  ) {
+
+    const start =
+      this.getUsagePeriodStart(
+        period.toUpperCase(),
+      );
+
+    const query =
+      this.attendancesRepository
+      .createQueryBuilder('a')
+
+      .innerJoin(
+        'users',
+        'u',
+        'u.id = a.user_id',
+      )
+
+      .select(
+        'u.id',
+        'userId',
+      )
+
+      .addSelect(
+        "CONCAT(u.first_name, ' ', u.last_name)",
+        'name',
+      )
+
+      .addSelect(
+        'COUNT(*)',
+        'attendances',
+      )
+
+      .where(
+        'a.tenant_id = :tenantId',
+        {
+          tenantId,
+        },
+      )
+
+      .andWhere(
+        'a.status = :status',
+        {
+          status: 'COMPLETED',
+        },
+      );
+
+    if (
+      period !== 'all'
+    ) {
+      query.andWhere(
+        'a.completed_at >= :start',
+        {
+          start,
+        },
+      );
+    }
+
+    return query
+      .groupBy('u.id')
+      .addGroupBy('u.first_name')
+      .addGroupBy('u.last_name')
+      .orderBy(
+        'attendances',
+        'DESC',
+      )
+      .limit(10)
+      .getRawMany();
+  }
+
+
+
+
+
+  async getCreditConsumption(
+    tenantId: string,
+  ) {
+
+    const today =
+      new Date();
+
+    const dayStart =
+      new Date(
+        today.getFullYear(),
+        today.getMonth(),
+        today.getDate(),
+      );
+
+    const monthStart =
+      new Date(
+        today.getFullYear(),
+        today.getMonth(),
+        1,
+      );
+
+    const yearStart =
+      new Date(
+        today.getFullYear(),
+        0,
+        1,
+      );
+
+    const countSince =
+      async (start: Date) =>
+        this.transactionsRepository.count({
+          where: {
+            tenantId,
+            createdAt:
+              MoreThanOrEqual(
+                start,
+              ),
+          },
+        });
+
+    return {
+      today:
+        await countSince(
+          dayStart,
+        ),
+      month:
+        await countSince(
+          monthStart,
+        ),
+      year:
+        await countSince(
+          yearStart,
+        ),
+    };
+  }
+
+
+
+
+  async getTopCreditConsumers(
+    tenantId: string,
+  ) {
+
+    return this.transactionsRepository
+      .createQueryBuilder('t')
+
+      .innerJoin(
+        'memberships',
+        'm',
+        'm.id = t.membership_id',
+      )
+
+      .innerJoin(
+        'users',
+        'u',
+        'u.id = m.user_id',
+      )
+
+      .select(
+        "CONCAT(u.first_name, ' ', u.last_name)",
+        'name',
+      )
+
+      .addSelect(
+        'SUM(ABS(t.credits_change))',
+        'creditsUsed',
+      )
+
+      .where(
+        't.tenant_id = :tenantId',
+        {
+          tenantId,
+        },
+      )
+
+      .groupBy('u.id')
+      .addGroupBy('u.first_name')
+      .addGroupBy('u.last_name')
+
+      .orderBy(
+        'creditsUsed',
+        'DESC',
+      )
+
+      .limit(10)
+
+      .getRawMany();
+  }
+
+
+
+
+  async getMembershipProductStats(
+    tenantId: string,
+  ) {
+
+    return this.membershipsRepository
+      .createQueryBuilder('m')
+
+      .innerJoin(
+        'membership_products',
+        'p',
+        'p.id = m.membership_product_id',
+      )
+
+      .select(
+        'p.name',
+        'product',
+      )
+
+      .addSelect(
+        'COUNT(*)',
+        'activeMemberships',
+      )
+
+      .where(
+        'm.tenant_id = :tenantId',
+        {
+          tenantId,
+        },
+      )
+
+      .groupBy(
+        'p.name',
+      )
+
+      .orderBy(
+        'activeMemberships',
+        'DESC',
+      )
+
+      .getRawMany();
+  }
+
+
+
+
+  async noShow(
+    attendanceId: string,
+    tenantId: string,
+  ) {
+
+    const attendance =
+      await this.attendancesRepository.findOne({
+        where: {
+          id: attendanceId,
+          tenantId,
+        },
+      });
+
+    if (!attendance) {
+      throw new NotFoundException(
+        'Attendance not found',
+      );
+    }
+
+    attendance.status =
+      AttendanceStatus.NO_SHOW;
+
+    return this.attendancesRepository.save(
+      attendance,
+    );
+  }
+
+
+
+
+  async getNoShowStats(
+    tenantId: string,
+  ) {
+
+    const total =
+      await this.attendancesRepository.count({
+        where: {
+          tenantId,
+        },
+      });
+
+    const noShows =
+      await this.attendancesRepository.count({
+        where: {
+          tenantId,
+          status:
+            AttendanceStatus.NO_SHOW,
+        },
+      });
+
+    return {
+      totalAttendances:
+        total,
+
+      noShows,
+
+      noShowRate:
+        total === 0
+        ? 0
+        : Number(
+            (
+              noShows /
+              total *
+              100
+            ).toFixed(2),
+          ),
+    };
+  }
+
+
+
+
+  async getTopNoShowMembers(
+    tenantId: string,
+  ) {
+
+    return this.attendancesRepository
+      .createQueryBuilder('a')
+
+      .innerJoin(
+        'users',
+        'u',
+        'u.id = a.user_id',
+      )
+
+      .select(
+        "CONCAT(u.first_name, ' ', u.last_name)",
+        'name',
+      )
+
+      .addSelect(
+        'COUNT(*)',
+        'noShows',
+      )
+
+      .where(
+        'a.tenant_id = :tenantId',
+        {
+          tenantId,
+        },
+      )
+
+      .andWhere(
+        'a.status = :status',
+        {
+          status: 'NO_SHOW',
+        },
+      )
+
+      .groupBy(
+        'u.id',
+      )
+
+      .addGroupBy(
+        'u.first_name',
+      )
+
+      .addGroupBy(
+        'u.last_name',
+      )
+
+      .orderBy(
+        'noShows',
         'DESC',
       )
 

@@ -6,8 +6,19 @@ import { Repository } from 'typeorm';
 import { Booking }
   from './entities/booking.entity.js';
 
+import { Waitlist }
+  from '../waitlists/entities/waitlist.entity.js';
+
 import { CreateBookingDto }
   from './dto/create-booking.dto.js';
+
+import {
+  NotificationsService,
+} from '../notifications/notifications.service.js';
+
+import {
+  NotificationType,
+} from '../notifications/enums/notification-type.enum.js';
 
 @Injectable()
 export class BookingsService {
@@ -15,6 +26,15 @@ export class BookingsService {
     @InjectRepository(Booking)
     private readonly bookingsRepository:
       Repository<Booking>,
+
+    @InjectRepository(
+      Waitlist,
+    )
+    private readonly waitlistRepository:
+      Repository<Waitlist>,
+
+    private readonly notificationsService:
+      NotificationsService,
   ) {}
 
   async findByTenant(
@@ -84,8 +104,92 @@ export class BookingsService {
     booking.status = 'CANCELLED';
     booking.cancelledAt = new Date();
 
-    return this.bookingsRepository.save(
+    await this.bookingsRepository.save(
       booking,
     );
+
+    const promoted =
+      await this.waitlistRepository.findOne({
+        where: {
+          tenantId,
+          sessionId:
+            booking.sessionId,
+        },
+
+        order: {
+          position: 'ASC',
+        },
+      });
+
+    if (!promoted) {
+      return booking;
+    }
+
+    const promotedBooking =
+      await this.bookingsRepository.save(
+        this.bookingsRepository.create({
+          tenantId,
+
+          sessionId:
+            promoted.sessionId,
+
+          userId:
+            promoted.userId,
+
+          status:
+            'BOOKED',
+
+          bookedAt:
+            new Date(),
+        }),
+      );
+
+    await this.notificationsService
+      .createNotification(
+
+        tenantId,
+
+        promoted.userId,
+
+        NotificationType
+          .WAITLIST_PROMOTED,
+
+        'Waitlist Promotion',
+
+        'You received a spot from the waitlist.',
+      );
+
+    await this.waitlistRepository.delete(
+      promoted.id,
+    );
+
+    const remaining =
+      await this.waitlistRepository.find({
+        where: {
+          tenantId,
+          sessionId:
+            booking.sessionId,
+        },
+
+        order: {
+          position: 'ASC',
+        },
+      });
+
+    let position = 1;
+
+    for (
+      const item
+      of remaining
+    ) {
+      item.position =
+        position++;
+
+      await this.waitlistRepository.save(
+        item,
+      );
+    }
+
+    return booking;
   }
 }

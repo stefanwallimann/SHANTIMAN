@@ -3,6 +3,7 @@ import {
   Controller,
   Get,
   Param,
+  Query,
   Patch,
   Post,
   UseGuards,
@@ -48,6 +49,9 @@ export class AttendancesController {
   async findAll(
     @TenantId()
     tenantId: string,
+
+    @Query('period')
+    period: string = 'month',
   ) {
     return this.service.findByTenant(
       tenantId,
@@ -62,6 +66,9 @@ export class AttendancesController {
 
     @TenantId()
     tenantId: string,
+
+    @Query('period')
+    period: string = 'month',
   ) {
     return this.service.create(
       dto,
@@ -77,6 +84,9 @@ export class AttendancesController {
 
     @TenantId()
     tenantId: string,
+
+    @Query('period')
+    period: string = 'month',
   ) {
     return this.service.checkIn(
       id,
@@ -92,6 +102,9 @@ export class AttendancesController {
 
     @TenantId()
     tenantId: string,
+
+    @Query('period')
+    period: string = 'month',
   ) {
     return this.service.complete(
       id,
@@ -108,6 +121,9 @@ export class AttendancesController {
 
     @TenantId()
     tenantId: string,
+
+    @Query('period')
+    period: string = 'month',
   ) {
     return {
       count:
@@ -130,9 +146,143 @@ export class AttendancesController {
   async popularCourses(
     @TenantId()
     tenantId: string,
+
+    @Query('period')
+    period: string = 'month',
   ) {
     return this.service
       .getPopularCourses(
+        tenantId,
+      );
+  }
+
+
+
+
+  @Permissions(
+    'bookings.read',
+  )
+  @Get(
+    'stats/occupancy',
+  )
+  async occupancy(
+    @TenantId()
+    tenantId: string,
+
+    @Query('period')
+    period: string = 'month',
+  ) {
+    return this.service
+      .getOccupancyStats(
+        tenantId,
+      );
+  }
+
+
+
+
+  @Permissions(
+    'bookings.read',
+  )
+  @Get(
+    'stats/top-members',
+  )
+  async topMembers(
+    @TenantId()
+    tenantId: string,
+
+    @Query('period')
+    period: string = 'month',
+  ) {
+    return this.service
+      .getTopMembers(
+        tenantId,
+        period,
+      );
+  }
+
+
+
+
+  @Permissions('bookings.read')
+  @Get('stats/credit-consumption')
+  async creditConsumption(
+    @TenantId()
+    tenantId: string,
+  ) {
+    return this.service
+      .getCreditConsumption(
+        tenantId,
+      );
+  }
+
+  @Permissions('bookings.read')
+  @Get('stats/top-credit-consumers')
+  async topCreditConsumers(
+    @TenantId()
+    tenantId: string,
+  ) {
+    return this.service
+      .getTopCreditConsumers(
+        tenantId,
+      );
+  }
+
+  @Permissions('bookings.read')
+  @Get('stats/membership-products')
+  async membershipProducts(
+    @TenantId()
+    tenantId: string,
+  ) {
+    return this.service
+      .getMembershipProductStats(
+        tenantId,
+      );
+  }
+
+
+
+
+  @Permissions(
+    'bookings.manage',
+  )
+  @Patch(':id/no-show')
+  async noShow(
+    @Param('id')
+    id: string,
+
+    @TenantId()
+    tenantId: string,
+  ) {
+    return this.service.noShow(
+      id,
+      tenantId,
+    );
+  }
+
+
+
+
+  @Permissions('bookings.read')
+  @Get('stats/no-shows')
+  async noShows(
+    @TenantId()
+    tenantId: string,
+  ) {
+    return this.service
+      .getNoShowStats(
+        tenantId,
+      );
+  }
+
+  @Permissions('bookings.read')
+  @Get('stats/top-no-shows')
+  async topNoShows(
+    @TenantId()
+    tenantId: string,
+  ) {
+    return this.service
+      .getTopNoShowMembers(
         tenantId,
       );
   }

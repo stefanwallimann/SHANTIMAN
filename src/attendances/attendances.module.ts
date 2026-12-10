@@ -33,6 +33,10 @@ import {
 } from '../course-sessions/entities/course-session.entity.js';
 
 import {
+  User,
+} from '../users/entities/user.entity.js';
+
+import {
   AttendancesController,
 } from './attendances.controller.js';
 
@@ -52,6 +56,8 @@ import {
 
       Course,
       CourseSession,
+
+      User,
     ]),
   ],
 

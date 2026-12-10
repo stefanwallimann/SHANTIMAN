@@ -52,6 +52,8 @@ import { MembershipProductsModule }
 import { MembershipsModule }
   from './memberships/memberships.module.js';
 
+import { NotificationsModule } from './notifications/notifications.module.js';
+import { WaitlistsModule } from './waitlists/waitlists.module.js';
 import { AttendancesModule }
   from './attendances/attendances.module.js';
 
@@ -117,6 +119,8 @@ import { AttendancesModule }
     MembershipsModule,
 
     AttendancesModule,
+    WaitlistsModule,
+    NotificationsModule,
   ],
 
   controllers: [

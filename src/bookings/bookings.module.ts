@@ -4,6 +4,13 @@ import { TypeOrmModule } from '@nestjs/typeorm';
 import { Booking }
   from './entities/booking.entity.js';
 
+import { Waitlist }
+  from '../waitlists/entities/waitlist.entity.js';
+
+import {
+  NotificationsModule,
+} from '../notifications/notifications.module.js';
+
 import { BookingsController }
   from './bookings.controller.js';
 
@@ -14,7 +21,10 @@ import { BookingsService }
   imports: [
     TypeOrmModule.forFeature([
       Booking,
+      Waitlist,
     ]),
+
+    NotificationsModule,
   ],
 
   controllers: [
