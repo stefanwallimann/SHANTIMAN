@@ -18,6 +18,8 @@ import { Tenant } from './tenants/entities/tenant.entity.js';
 import { TenantSettings } from './tenants/entities/tenant-settings.entity.js';
 import { TenantLocation } from './tenants/entities/tenant-location.entity.js';
 import { TenantStaff } from './tenants/entities/tenant-staff.entity.js';
+import { TenantUser } from './tenants/entities/tenant-user.entity.js';
+import { TenantUserRole } from './tenants/entities/tenant-user-role.entity.js';
 
 import { Course } from './courses/entities/course.entity.js';
 import { CourseSession } from './course-sessions/entities/course-session.entity.js';
@@ -67,6 +69,8 @@ import { BookingsModule } from './bookings/bookings.module.js';
         TenantSettings,
         TenantLocation,
         TenantStaff,
+        TenantUser,
+        TenantUserRole,
 
         Course,
 

@@ -2,6 +2,7 @@ import { Module } from '@nestjs/common';
 
 import { JwtModule } from '@nestjs/jwt';
 import { PassportModule } from '@nestjs/passport';
+import { TypeOrmModule } from '@nestjs/typeorm';
 
 import { AuthController } from './auth.controller.js';
 import { AuthService } from './auth.service.js';
@@ -13,11 +14,18 @@ import { PermissionsGuard } from './guards/permissions.guard.js';
 
 import { UsersModule } from '../users/users.module.js';
 
+import { TenantUser }
+  from '../tenants/entities/tenant-user.entity.js';
+
 @Module({
   imports: [
     UsersModule,
 
     PassportModule,
+
+    TypeOrmModule.forFeature([
+      TenantUser,
+    ]),
 
     JwtModule.register({
       secret: 'shantiman-secret-key',
@@ -29,7 +37,9 @@ import { UsersModule } from '../users/users.module.js';
 
   providers: [
     AuthService,
+
     JwtStrategy,
+
     RolesGuard,
     PermissionsGuard,
   ],

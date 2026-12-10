@@ -4,12 +4,17 @@ import {
   Get,
   Param,
   Post,
+  Req,
   UseGuards,
 } from '@nestjs/common';
 
-import { CoursesService } from './courses.service.js';
+import type { Request } from 'express';
 
-import { CreateCourseDto } from './dto/create-course.dto.js';
+import { CoursesService }
+  from './courses.service.js';
+
+import { CreateCourseDto }
+  from './dto/create-course.dto.js';
 
 import { JwtAuthGuard }
   from '../auth/guards/jwt-auth.guard.js';
@@ -20,10 +25,14 @@ import { PermissionsGuard }
 import { Permissions }
   from '../auth/decorators/permissions.decorator.js';
 
+import { AuthUser }
+  from '../auth/interfaces/auth-user.interface.js';
+
 @Controller('courses')
 export class CoursesController {
   constructor(
-    private readonly coursesService: CoursesService,
+    private readonly coursesService:
+      CoursesService,
   ) {}
 
   @UseGuards(
@@ -32,8 +41,15 @@ export class CoursesController {
   )
   @Permissions('courses.read')
   @Get()
-  async findAll() {
-    return this.coursesService.findAll();
+  async findAll(
+    @Req() req: Request,
+  ) {
+    const user =
+      req.user as AuthUser;
+
+    return this.coursesService.findByTenant(
+      user.tenantId,
+    );
   }
 
   @UseGuards(
@@ -44,8 +60,15 @@ export class CoursesController {
   @Get(':id')
   async findOne(
     @Param('id') id: string,
+    @Req() req: Request,
   ) {
-    return this.coursesService.findOne(id);
+    const user =
+      req.user as AuthUser;
+
+    return this.coursesService.findOne(
+      id,
+      user.tenantId,
+    );
   }
 
   @UseGuards(
@@ -57,9 +80,16 @@ export class CoursesController {
   async create(
     @Body()
     createCourseDto: CreateCourseDto,
+
+    @Req()
+    req: Request,
   ) {
+    const user =
+      req.user as AuthUser;
+
     return this.coursesService.create(
       createCourseDto,
+      user.tenantId,
     );
   }
 }
