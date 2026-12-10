@@ -34,6 +34,9 @@ import { Membership }
 import { MembershipTransaction }
   from './memberships/entities/membership-transaction.entity.js';
 
+import { Attendance }
+  from './attendances/entities/attendance.entity.js';
+
 import { UsersModule } from './users/users.module.js';
 import { AuthModule } from './auth/auth.module.js';
 
@@ -48,6 +51,9 @@ import { MembershipProductsModule }
 
 import { MembershipsModule }
   from './memberships/memberships.module.js';
+
+import { AttendancesModule }
+  from './attendances/attendances.module.js';
 
 @Module({
   imports: [
@@ -94,6 +100,8 @@ import { MembershipsModule }
         MembershipProduct,
         Membership,
         MembershipTransaction,
+
+        Attendance,
       ],
     }),
 
@@ -107,6 +115,8 @@ import { MembershipsModule }
 
     MembershipProductsModule,
     MembershipsModule,
+
+    AttendancesModule,
   ],
 
   controllers: [
