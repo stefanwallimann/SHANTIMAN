@@ -41,7 +41,17 @@ export class UsersService {
       passwordHash,
     });
 
-    return this.usersRepository.save(user);
+    const savedUser =
+      await this.usersRepository.save(
+        user,
+      );
+
+    const {
+      passwordHash: _passwordHash,
+      ...result
+    } = savedUser;
+
+    return result;
   }
 
   async findByEmail(email: string) {
