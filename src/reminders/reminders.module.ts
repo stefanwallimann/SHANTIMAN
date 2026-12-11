@@ -26,6 +26,10 @@ import {
   RemindersScheduler,
 } from './reminders.scheduler.js';
 
+import {
+  RemindersController,
+} from './reminders.controller.js';
+
 @Module({
 
   imports: [
@@ -36,6 +40,10 @@ import {
     ]),
 
     NotificationsModule,
+  ],
+
+  controllers: [
+    RemindersController,
   ],
 
   providers: [

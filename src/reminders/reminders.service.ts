@@ -28,6 +28,10 @@ import {
   NotificationType,
 } from '../notifications/enums/notification-type.enum.js';
 
+import {
+  ReminderJobResult,
+} from './interfaces/reminder-job-result.interface.js';
+
 @Injectable()
 export class RemindersService {
 
@@ -147,6 +151,22 @@ export class RemindersService {
 
   async processExpiringMembershipsForAllTenants() {
 
+    const started =
+      Date.now();
+
+    const result: ReminderJobResult = {
+
+      processed: 0,
+
+      failed: 0,
+
+      notificationsCreated: 0,
+
+      durationMs: 0,
+
+      errors: [],
+    };
+
     const tenants =
       await this.tenantsRepository.find();
 
@@ -154,17 +174,66 @@ export class RemindersService {
       const tenant
       of tenants
     ) {
-      await this
-        .processExpiringMemberships(
+
+      try {
+
+        result.processed++;
+
+        const created =
+          await this
+            .processExpiringMemberships(
+              tenant.id,
+            );
+
+        result.notificationsCreated +=
+          created;
+
+      } catch (error) {
+
+        result.failed++;
+
+        result.errors.push({
+          tenantId:
+            tenant.id,
+
+          message:
+            error instanceof Error
+            ? error.message
+            : 'Unknown error',
+        });
+
+        console.error(
+          '[Reminder][Membership]',
           tenant.id,
+          error,
         );
+      }
     }
 
-    return tenants.length;
+    result.durationMs =
+      Date.now() - started;
+
+    return result;
   }
 
   async processLowCreditsForAllTenants() {
 
+    const started =
+      Date.now();
+
+    const result: ReminderJobResult = {
+
+      processed: 0,
+
+      failed: 0,
+
+      notificationsCreated: 0,
+
+      durationMs: 0,
+
+      errors: [],
+    };
+
     const tenants =
       await this.tenantsRepository.find();
 
@@ -172,13 +241,46 @@ export class RemindersService {
       const tenant
       of tenants
     ) {
-      await this
-        .processLowCredits(
+
+      try {
+
+        result.processed++;
+
+        const created =
+          await this
+            .processLowCredits(
+              tenant.id,
+            );
+
+        result.notificationsCreated +=
+          created;
+
+      } catch (error) {
+
+        result.failed++;
+
+        result.errors.push({
+          tenantId:
+            tenant.id,
+
+          message:
+            error instanceof Error
+            ? error.message
+            : 'Unknown error',
+        });
+
+        console.error(
+          '[Reminder][Credits]',
           tenant.id,
+          error,
         );
+      }
     }
 
-    return tenants.length;
+    result.durationMs =
+      Date.now() - started;
+
+    return result;
   }
 
 

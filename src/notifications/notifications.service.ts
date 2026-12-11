@@ -39,6 +39,50 @@ export class NotificationsService {
 
     message: string,
   ) {
+    const dedupeDays =
+      this.getDedupeDays(
+        type,
+      );
+
+    if (dedupeDays > 0) {
+
+      const since =
+        new Date();
+
+      since.setDate(
+        since.getDate() -
+        dedupeDays,
+      );
+
+      const existing =
+        await this.repository.findOne({
+          where: {
+            tenantId,
+            userId,
+            type,
+          },
+
+          order: {
+            createdAt:
+              'DESC',
+          },
+        });
+
+      if (
+        existing &&
+        existing.createdAt >= since
+      ) {
+
+        console.log(
+          '[Notification][Deduped]',
+          type,
+          userId,
+        );
+
+        return existing;
+      }
+    }
+
     const notification =
       this.repository.create({
 
@@ -127,6 +171,28 @@ export class NotificationsService {
     return this.repository.save(
       notification,
     );
+  }
+
+
+
+
+  private getDedupeDays(
+    type: NotificationType,
+  ): number {
+
+    switch (type) {
+
+      case NotificationType
+        .LOW_CREDITS:
+        return 7;
+
+      case NotificationType
+        .MEMBERSHIP_EXPIRING:
+        return 3;
+
+      default:
+        return 0;
+    }
   }
 
 

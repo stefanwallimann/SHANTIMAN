@@ -3,9 +3,6 @@ import {
   Post,
 } from '@nestjs/common';
 
-import {
-  TenantId,
-} from '../auth/decorators/tenant-id.decorator.js';
 
 import {
   RemindersService,
@@ -24,26 +21,16 @@ export class RemindersController {
   @Post(
     'run-expiring',
   )
-  async runExpiring(
-    @TenantId()
-    tenantId: string,
-  ) {
+  async runExpiring() {
     return this.service
-      .processExpiringMemberships(
-        tenantId,
-      );
+      .processExpiringMembershipsForAllTenants();
   }
 
   @Post(
     'run-low-credits',
   )
-  async runLowCredits(
-    @TenantId()
-    tenantId: string,
-  ) {
+  async runLowCredits() {
     return this.service
-      .processLowCredits(
-        tenantId,
-      );
+      .processLowCreditsForAllTenants();
   }
 }

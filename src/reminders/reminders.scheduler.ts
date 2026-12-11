@@ -25,12 +25,30 @@ export class RemindersScheduler {
   )
   async processMembershipReminders() {
 
+    const start = Date.now();
+
     console.log(
-      '[Reminder] Membership expiration scan',
+      '[Reminder] Expiration scan started',
     );
 
-    await this.reminders
-      .processExpiringMembershipsForAllTenants();
+    try {
+
+      const result =
+        await this.reminders
+          .processExpiringMembershipsForAllTenants();
+
+      console.log(
+        '[Reminder] Expiration finished',
+        result,
+      );
+
+    } catch (error) {
+
+      console.error(
+        '[Reminder] Expiration failed',
+        error,
+      );
+    }
   }
 
   @Cron(
@@ -39,11 +57,29 @@ export class RemindersScheduler {
   )
   async processCreditReminders() {
 
+    const start = Date.now();
+
     console.log(
-      '[Reminder] Credit scan',
+      '[Reminder] Credit scan started',
     );
 
-    await this.reminders
-      .processLowCreditsForAllTenants();
+    try {
+
+      const result =
+        await this.reminders
+          .processLowCreditsForAllTenants();
+
+      console.log(
+        '[Reminder] Credit scan finished',
+        result,
+      );
+
+    } catch (error) {
+
+      console.error(
+        '[Reminder] Credit scan failed',
+        error,
+      );
+    }
   }
 }
