@@ -65,6 +65,81 @@ export class NotificationsController {
   @Permissions(
     'bookings.read',
   )
+  @Get('stats')
+  async stats(
+
+    @TenantId()
+    tenantId: string,
+  ) {
+
+    return this.service.getStats(
+      tenantId,
+    );
+  }
+
+  @Permissions(
+    'bookings.read',
+  )
+  @Get('recent')
+  async recent(
+
+    @TenantId()
+    tenantId: string,
+  ) {
+
+    return this.service.getRecent(
+      tenantId,
+    );
+  }
+
+  @Permissions(
+    'bookings.read',
+  )
+  @Get('pending')
+  async pending(
+
+    @TenantId()
+    tenantId: string,
+  ) {
+
+    return this.service.getPending(
+      tenantId,
+    );
+  }
+
+  @Permissions(
+    'bookings.read',
+  )
+  @Get('failed')
+  async failed(
+
+    @TenantId()
+    tenantId: string,
+  ) {
+
+    return this.service.getFailed(
+      tenantId,
+    );
+  }
+
+  @Permissions(
+    'bookings.read',
+  )
+  @Get('by-type')
+  async byType(
+
+    @TenantId()
+    tenantId: string,
+  ) {
+
+    return this.service.getByType(
+      tenantId,
+    );
+  }
+
+  @Permissions(
+    'bookings.read',
+  )
   @Patch(':id/read')
   async read(
 

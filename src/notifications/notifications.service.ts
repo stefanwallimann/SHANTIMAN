@@ -196,4 +196,144 @@ export class NotificationsService {
   }
 
 
+
+
+  async getStats(
+    tenantId: string,
+  ) {
+
+    const total =
+      await this.repository.count({
+        where: { tenantId },
+      });
+
+    const pending =
+      await this.repository.count({
+        where: {
+          tenantId,
+          status: 'PENDING' as never,
+        },
+      });
+
+    const processing =
+      await this.repository.count({
+        where: {
+          tenantId,
+          status: 'PROCESSING' as never,
+        },
+      });
+
+    const sent =
+      await this.repository.count({
+        where: {
+          tenantId,
+          status: 'SENT' as never,
+        },
+      });
+
+    const read =
+      await this.repository.count({
+        where: {
+          tenantId,
+          status: 'READ' as never,
+        },
+      });
+
+    const failed =
+      await this.repository.count({
+        where: {
+          tenantId,
+          status: 'FAILED' as never,
+        },
+      });
+
+    return {
+      total,
+      pending,
+      processing,
+      sent,
+      read,
+      failed,
+    };
+  }
+
+  async getRecent(
+    tenantId: string,
+  ) {
+
+    return this.repository.find({
+      where: {
+        tenantId,
+      },
+
+      order: {
+        createdAt: 'DESC',
+      },
+
+      take: 20,
+    });
+  }
+
+  async getPending(
+    tenantId: string,
+  ) {
+
+    return this.repository.find({
+      where: {
+        tenantId,
+        status: 'PENDING' as never,
+      },
+
+      order: {
+        createdAt: 'DESC',
+      },
+    });
+  }
+
+  async getFailed(
+    tenantId: string,
+  ) {
+
+    return this.repository.find({
+      where: {
+        tenantId,
+        status: 'FAILED' as never,
+      },
+
+      order: {
+        createdAt: 'DESC',
+      },
+    });
+  }
+
+  async getByType(
+    tenantId: string,
+  ) {
+
+    const rows =
+      await this.repository
+        .createQueryBuilder(
+          'n',
+        )
+        .select(
+          'n.type',
+          'type',
+        )
+        .addSelect(
+          'COUNT(*)',
+          'count',
+        )
+        .where(
+          'n.tenantId = :tenantId',
+          { tenantId },
+        )
+        .groupBy(
+          'n.type',
+        )
+        .getRawMany();
+
+    return rows;
+  }
+
+
 }
