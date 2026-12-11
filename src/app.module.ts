@@ -57,6 +57,10 @@ import { MembershipsModule }
   from './memberships/memberships.module.js';
 
 import { RemindersModule } from './reminders/reminders.module.js';
+import {
+  Notification,
+} from './notifications/entities/notification.entity.js';
+
 import { NotificationsModule } from './notifications/notifications.module.js';
 import { WaitlistsModule } from './waitlists/waitlists.module.js';
 import { AttendancesModule }
@@ -111,6 +115,7 @@ import { AttendancesModule }
         MembershipTransaction,
 
         Attendance,
+        Notification,
       ],
     }),
 
