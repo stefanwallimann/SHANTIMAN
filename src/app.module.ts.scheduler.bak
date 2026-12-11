@@ -1,0 +1,136 @@
+import { Module } from '@nestjs/common';
+import { ConfigModule } from '@nestjs/config';
+import { TypeOrmModule } from '@nestjs/typeorm';
+
+import { AppController } from './app.controller.js';
+import { AppService } from './app.service.js';
+
+import { User } from './users/entities/user.entity.js';
+import { UserProfile } from './users/entities/user-profile.entity.js';
+import { Address } from './users/entities/address.entity.js';
+
+import { UserSecurity } from './auth/entities/user-security.entity.js';
+
+import { Role } from './roles/entities/role.entity.js';
+import { Permission } from './permissions/entities/permission.entity.js';
+
+import { Tenant } from './tenants/entities/tenant.entity.js';
+import { TenantSettings } from './tenants/entities/tenant-settings.entity.js';
+import { TenantLocation } from './tenants/entities/tenant-location.entity.js';
+import { TenantStaff } from './tenants/entities/tenant-staff.entity.js';
+import { TenantUser } from './tenants/entities/tenant-user.entity.js';
+import { TenantUserRole } from './tenants/entities/tenant-user-role.entity.js';
+
+import { Course } from './courses/entities/course.entity.js';
+import { CourseSession } from './course-sessions/entities/course-session.entity.js';
+import { Booking } from './bookings/entities/booking.entity.js';
+
+import { MembershipProduct }
+  from './memberships/entities/membership-product.entity.js';
+
+import { Membership }
+  from './memberships/entities/membership.entity.js';
+
+import { MembershipTransaction }
+  from './memberships/entities/membership-transaction.entity.js';
+
+import { Attendance }
+  from './attendances/entities/attendance.entity.js';
+
+import { UsersModule } from './users/users.module.js';
+import { AuthModule } from './auth/auth.module.js';
+
+import { TenantsModule } from './tenants/tenants.module.js';
+
+import { CoursesModule } from './courses/courses.module.js';
+import { CourseSessionsModule } from './course-sessions/course-sessions.module.js';
+import { BookingsModule } from './bookings/bookings.module.js';
+
+import { MembershipProductsModule }
+  from './membership-products/membership-products.module.js';
+
+import { MembershipsModule }
+  from './memberships/memberships.module.js';
+
+import { RemindersModule } from './reminders/reminders.module.js';
+import { NotificationsModule } from './notifications/notifications.module.js';
+import { WaitlistsModule } from './waitlists/waitlists.module.js';
+import { AttendancesModule }
+  from './attendances/attendances.module.js';
+
+@Module({
+  imports: [
+    ConfigModule.forRoot({
+      isGlobal: true,
+    }),
+
+    TypeOrmModule.forRoot({
+      type: 'postgres',
+
+      host: process.env.DB_HOST,
+      port: Number(process.env.DB_PORT),
+
+      username: process.env.DB_USER,
+      password: process.env.DB_PASSWORD,
+
+      database: process.env.DB_NAME,
+
+      synchronize: false,
+
+      logging: true,
+
+      entities: [
+        User,
+        UserProfile,
+        Address,
+
+        UserSecurity,
+
+        Role,
+        Permission,
+
+        Tenant,
+        TenantSettings,
+        TenantLocation,
+        TenantStaff,
+        TenantUser,
+        TenantUserRole,
+
+        Course,
+        CourseSession,
+        Booking,
+
+        MembershipProduct,
+        Membership,
+        MembershipTransaction,
+
+        Attendance,
+      ],
+    }),
+
+    UsersModule,
+    AuthModule,
+    TenantsModule,
+
+    CoursesModule,
+    CourseSessionsModule,
+    BookingsModule,
+
+    MembershipProductsModule,
+    MembershipsModule,
+
+    AttendancesModule,
+    WaitlistsModule,
+    NotificationsModule,
+    RemindersModule,
+  ],
+
+  controllers: [
+    AppController,
+  ],
+
+  providers: [
+    AppService,
+  ],
+})
+export class AppModule {}

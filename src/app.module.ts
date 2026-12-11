@@ -1,4 +1,8 @@
 import { Module } from '@nestjs/common';
+
+import {
+  ScheduleModule,
+} from '@nestjs/schedule';
 import { ConfigModule } from '@nestjs/config';
 import { TypeOrmModule } from '@nestjs/typeorm';
 
@@ -52,6 +56,7 @@ import { MembershipProductsModule }
 import { MembershipsModule }
   from './memberships/memberships.module.js';
 
+import { RemindersModule } from './reminders/reminders.module.js';
 import { NotificationsModule } from './notifications/notifications.module.js';
 import { WaitlistsModule } from './waitlists/waitlists.module.js';
 import { AttendancesModule }
@@ -59,6 +64,8 @@ import { AttendancesModule }
 
 @Module({
   imports: [
+
+    ScheduleModule.forRoot(),
     ConfigModule.forRoot({
       isGlobal: true,
     }),
@@ -121,6 +128,7 @@ import { AttendancesModule }
     AttendancesModule,
     WaitlistsModule,
     NotificationsModule,
+    RemindersModule,
   ],
 
   controllers: [
