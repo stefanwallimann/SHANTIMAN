@@ -102,4 +102,32 @@ export class NotificationsService {
       notification,
     );
   }
+
+
+  async markRead(
+    id: string,
+    tenantId: string,
+  ) {
+
+    const notification =
+      await this.repository.findOne({
+        where: {
+          id,
+          tenantId,
+        },
+      });
+
+    if (!notification) {
+      return null;
+    }
+
+    notification.status =
+      'READ' as never;
+
+    return this.repository.save(
+      notification,
+    );
+  }
+
+
 }

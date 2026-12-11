@@ -12,11 +12,19 @@ import {
   NotificationsService,
 } from './notifications.service.js';
 
+import {
+  NotificationsController,
+} from './notifications.controller.js';
+
 @Module({
   imports: [
     TypeOrmModule.forFeature([
       Notification,
     ]),
+  ],
+
+  controllers: [
+    NotificationsController,
   ],
 
   providers: [
