@@ -2,21 +2,63 @@
 
 ## Fertig
 
-✅ 001 Infrastructure
+✅ 001 NestJS connected to PostgreSQL via TypeORM
 
-✅ 002-009 Security & RBAC
+✅ 002 Initial RBAC database model with TypeORM
 
-✅ 010-015 Multi Tenancy
+✅ 003 README Update
 
-✅ 016 Membership Engine
+✅ 004 User management and bcrypt password hashing
 
-✅ 017-019 Attendance Engine
+✅ 005 User authentication with bcrypt login
 
-✅ 020-027 Notification Engine
+✅ 006 JWT token generation
 
-✅ 039 Member Dashboard
+✅ 007 JWT authentication guard
 
-✅ 040 Notifications & Attendances
+✅ 008 RolesGuard
+
+✅ 009 PermissionsGuard
+
+✅ 010 Tenant and course session modules
+
+✅ 011 Tenants, course sessions and bookings
+
+✅ 012 Bookings module and permission matrix
+
+✅ 013 Multi tenancy extensions
+
+✅ 014 Tenant-aware JWT
+
+✅ 015 Tenant-aware filtering
+
+✅ 016 Membership product driven creation and credit transactions
+
+✅ 017 Attendance check-in and completion workflow
+
+✅ 018 Usage period enforcement for flex memberships
+
+✅ 019 Attendance analytics and membership enforcement
+
+✅ 020 Attendance and notifications
+
+✅ 021 Notification inbox and read tracking
+
+✅ 022 Tenant reminder scans
+
+✅ 023 Reminder monitoring
+
+✅ 024 Notification dashboard
+
+✅ 025 Hide password hashes from responses
+
+✅ 026 Security hardening
+
+✅ 027 Notification processing pipeline
+
+✅ 039 Member Self-Service Dashboard API
+
+✅ 040 Member Notifications and Attendance History
 
 ✅ 041 Member Booking Self Service
 
@@ -42,7 +84,7 @@
 
 ---
 
-## In Arbeit
+## Als Nächstes
 
 🔜 045C Duplicate User Protection
 
@@ -56,5 +98,5 @@
 
 📋 048 Registration Audit Logging
 
-📋 049 Account Self-Service GDPR Tools
+📋 049 GDPR Self Service
 
