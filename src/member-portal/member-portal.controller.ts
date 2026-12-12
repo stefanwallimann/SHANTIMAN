@@ -23,6 +23,9 @@ import { MemberPortalService }
 import { CreateBookingDto }
   from '../bookings/dto/create-booking.dto.js';
 
+import { CreateWaitlistDto }
+  from '../waitlists/dto/create-waitlist.dto.js';
+
 @Controller('me')
 @UseGuards(JwtAuthGuard)
 export class MemberPortalController {
@@ -117,6 +120,48 @@ export class MemberPortalController {
     return this.memberPortalService
       .cancelBooking(
         bookingId,
+        tenantId,
+      );
+  }
+
+  @Get('waitlist')
+  getWaitlist(
+    @TenantId() tenantId: string,
+    @UserId() userId: string,
+  ) {
+    return this.memberPortalService
+      .getWaitlist(
+        tenantId,
+        userId,
+      );
+  }
+
+  @Post('waitlist')
+  joinWaitlist(
+    @Body()
+    dto: CreateWaitlistDto,
+
+    @TenantId()
+    tenantId: string,
+  ) {
+    return this.memberPortalService
+      .joinWaitlist(
+        dto,
+        tenantId,
+      );
+  }
+
+  @Delete('waitlist/:id')
+  leaveWaitlist(
+    @Param('id')
+    id: string,
+
+    @TenantId()
+    tenantId: string,
+  ) {
+    return this.memberPortalService
+      .leaveWaitlist(
+        id,
         tenantId,
       );
   }

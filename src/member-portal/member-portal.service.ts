@@ -15,6 +15,9 @@ import { NotificationsService }
 import { AttendancesService }
   from '../attendances/attendances.service.js';
 
+import { WaitlistsService }
+  from '../waitlists/waitlists.service.js';
+
 @Injectable()
 export class MemberPortalService {
 
@@ -33,6 +36,9 @@ export class MemberPortalService {
 
     private readonly attendancesService:
       AttendancesService,
+
+    private readonly waitlistsService:
+      WaitlistsService,
   ) {}
 
   async getProfile(
@@ -103,6 +109,36 @@ export class MemberPortalService {
   ) {
     return this.bookingsService.cancel(
       bookingId,
+      tenantId,
+    );
+  }
+
+  async getWaitlist(
+    tenantId: string,
+    userId: string,
+  ) {
+    return this.waitlistsService.findByUser(
+      tenantId,
+      userId,
+    );
+  }
+
+  async joinWaitlist(
+    dto: any,
+    tenantId: string,
+  ) {
+    return this.waitlistsService.create(
+      dto,
+      tenantId,
+    );
+  }
+
+  async leaveWaitlist(
+    id: string,
+    tenantId: string,
+  ) {
+    return this.waitlistsService.remove(
+      id,
       tenantId,
     );
   }

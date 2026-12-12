@@ -46,6 +46,50 @@ export class WaitlistsService {
   }
 
 
+
+
+  async findByUser(
+    tenantId: string,
+    userId: string,
+  ) {
+    return this.repository.find({
+      where: {
+        tenantId,
+        userId,
+      },
+
+      order: {
+        createdAt: 'DESC',
+      },
+    });
+  }
+
+  async remove(
+    id: string,
+    tenantId: string,
+  ) {
+
+    const entry =
+      await this.repository.findOne({
+        where: {
+          id,
+          tenantId,
+        },
+      });
+
+    if (!entry) {
+      return null;
+    }
+
+    await this.repository.delete(
+      id,
+    );
+
+    return {
+      deleted: true,
+    };
+  }
+
   async create(
     dto: CreateWaitlistDto,
     tenantId: string,
