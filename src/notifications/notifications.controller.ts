@@ -140,6 +140,22 @@ export class NotificationsController {
   @Permissions(
     'bookings.read',
   )
+  @Patch('process')
+  async processNotifications(
+
+    @TenantId()
+    tenantId: string,
+  ) {
+
+    return this.service
+      .processPendingNotifications(
+        tenantId,
+      );
+  }
+
+  @Permissions(
+    'bookings.read',
+  )
   @Patch(':id/read')
   async read(
 

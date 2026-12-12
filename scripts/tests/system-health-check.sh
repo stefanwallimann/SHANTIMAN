@@ -138,6 +138,58 @@ do
 
 done
 
+#
+# Notification Processing
+#
+
+echo "[9/9] Notification Processing"
+
+echo ""
+echo "Before:"
+
+curl -s \
+-H "Authorization: Bearer $TOKEN" \
+http://localhost:3000/notifications/stats
+
+echo ""
+echo ""
+
+echo "Process:"
+
+curl -s \
+-X PATCH \
+-H "Authorization: Bearer $TOKEN" \
+http://localhost:3000/notifications/process
+
+echo ""
+echo ""
+
+echo "After:"
+
+curl -s \
+-H "Authorization: Bearer $TOKEN" \
+http://localhost:3000/notifications/stats
+
+echo ""
+echo ""
+
+PROCESS_CODE=$(curl -s \
+-o /dev/null \
+-w "%{http_code}" \
+-X PATCH \
+-H "Authorization: Bearer $TOKEN" \
+http://localhost:3000/notifications/process)
+
+if [ "$PROCESS_CODE" = "200" ]
+then
+  echo "✅ Notification Processing OK"
+else
+  echo "❌ Notification Processing FAILED ($PROCESS_CODE)"
+fi
+
+echo ""
+
+
 echo ""
 echo "========================================"
 echo "END OF REPORT"

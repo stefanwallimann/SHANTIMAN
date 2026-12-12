@@ -336,4 +336,98 @@ export class NotificationsService {
   }
 
 
+
+
+  async markProcessing(
+    id: string,
+    tenantId: string,
+  ) {
+
+    const notification =
+      await this.repository.findOne({
+        where: {
+          id,
+          tenantId,
+        },
+      });
+
+    if (!notification) {
+      return null;
+    }
+
+    notification.status =
+      'PROCESSING' as never;
+
+    return this.repository.save(
+      notification,
+    );
+  }
+
+  async processPendingNotifications(
+    tenantId: string,
+  ) {
+
+    const pending =
+      await this.repository.find({
+        where: {
+          tenantId,
+          status: 'PENDING' as never,
+        },
+
+        order: {
+          createdAt: 'ASC',
+        },
+      });
+
+    let sent = 0;
+    let failed = 0;
+
+    for (
+      const notification
+      of pending
+    ) {
+
+      try {
+
+        notification.status =
+          'PROCESSING' as never;
+
+        await this.repository.save(
+          notification,
+        );
+
+        notification.status =
+          'SENT' as never;
+
+        notification.sentAt =
+          new Date();
+
+        await this.repository.save(
+          notification,
+        );
+
+        sent++;
+
+      } catch {
+
+        notification.status =
+          'FAILED' as never;
+
+        await this.repository.save(
+          notification,
+        );
+
+        failed++;
+      }
+    }
+
+    return {
+      processed:
+        pending.length,
+      sent,
+      failed,
+    };
+  }
+
+
 }
