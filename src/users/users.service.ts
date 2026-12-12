@@ -39,6 +39,9 @@ export class UsersService {
       firstName: createUserDto.firstName,
       lastName: createUserDto.lastName,
       passwordHash,
+
+      // MVP 045B
+      emailVerified: true,
     });
 
     const savedUser =
