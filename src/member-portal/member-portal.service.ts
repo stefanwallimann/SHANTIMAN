@@ -84,4 +84,26 @@ export class MemberPortalService {
         userId,
       );
   }
+
+  async createBooking(
+    dto: any,
+    tenantId: string,
+    userId: string,
+  ) {
+    return this.bookingsService.create(
+      dto,
+      tenantId,
+      userId,
+    );
+  }
+
+  async cancelBooking(
+    bookingId: string,
+    tenantId: string,
+  ) {
+    return this.bookingsService.cancel(
+      bookingId,
+      tenantId,
+    );
+  }
 }

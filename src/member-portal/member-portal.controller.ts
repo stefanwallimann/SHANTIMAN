@@ -2,6 +2,10 @@ import {
   Controller,
   Get,
   UseGuards,
+  Post,
+  Delete,
+  Body,
+  Param,
 } from '@nestjs/common';
 
 import { JwtAuthGuard }
@@ -15,6 +19,9 @@ import { TenantId }
 
 import { MemberPortalService }
   from './member-portal.service.js';
+
+import { CreateBookingDto }
+  from '../bookings/dto/create-booking.dto.js';
 
 @Controller('me')
 @UseGuards(JwtAuthGuard)
@@ -77,6 +84,40 @@ export class MemberPortalController {
       .getAttendances(
         tenantId,
         userId,
+      );
+  }
+
+  @Post('bookings')
+  createBooking(
+    @Body()
+    dto: CreateBookingDto,
+
+    @TenantId()
+    tenantId: string,
+
+    @UserId()
+    userId: string,
+  ) {
+    return this.memberPortalService
+      .createBooking(
+        dto,
+        tenantId,
+        userId,
+      );
+  }
+
+  @Delete('bookings/:id')
+  cancelBooking(
+    @Param('id')
+    bookingId: string,
+
+    @TenantId()
+    tenantId: string,
+  ) {
+    return this.memberPortalService
+      .cancelBooking(
+        bookingId,
+        tenantId,
       );
   }
 }
