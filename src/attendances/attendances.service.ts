@@ -129,6 +129,25 @@ constructor(
     });
   }
 
+
+
+  async findByUser(
+    tenantId: string,
+    userId: string,
+  ) {
+
+    return this.attendancesRepository.find({
+      where: {
+        tenantId,
+        userId,
+      },
+
+      order: {
+        createdAt: 'DESC',
+      },
+    });
+  }
+
   async create(
     dto: CreateAttendanceDto,
     tenantId: string,

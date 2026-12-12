@@ -9,6 +9,12 @@ import { MembershipsModule }
 import { BookingsModule }
   from '../bookings/bookings.module.js';
 
+import { NotificationsModule }
+  from '../notifications/notifications.module.js';
+
+import { AttendancesModule }
+  from '../attendances/attendances.module.js';
+
 import { MemberPortalController }
   from './member-portal.controller.js';
 
@@ -20,6 +26,8 @@ import { MemberPortalService }
     UsersModule,
     MembershipsModule,
     BookingsModule,
+    NotificationsModule,
+    AttendancesModule,
   ],
 
   controllers: [

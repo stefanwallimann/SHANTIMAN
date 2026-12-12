@@ -55,4 +55,28 @@ export class MemberPortalController {
       userId,
     );
   }
+
+  @Get('notifications')
+  getNotifications(
+    @TenantId() tenantId: string,
+    @UserId() userId: string,
+  ) {
+    return this.memberPortalService
+      .getNotifications(
+        tenantId,
+        userId,
+      );
+  }
+
+  @Get('attendances')
+  getAttendances(
+    @TenantId() tenantId: string,
+    @UserId() userId: string,
+  ) {
+    return this.memberPortalService
+      .getAttendances(
+        tenantId,
+        userId,
+      );
+  }
 }

@@ -9,6 +9,12 @@ import { MembershipsService }
 import { BookingsService }
   from '../bookings/bookings.service.js';
 
+import { NotificationsService }
+  from '../notifications/notifications.service.js';
+
+import { AttendancesService }
+  from '../attendances/attendances.service.js';
+
 @Injectable()
 export class MemberPortalService {
 
@@ -21,6 +27,12 @@ export class MemberPortalService {
 
     private readonly bookingsService:
       BookingsService,
+
+    private readonly notificationsService:
+      NotificationsService,
+
+    private readonly attendancesService:
+      AttendancesService,
   ) {}
 
   async getProfile(
@@ -49,5 +61,27 @@ export class MemberPortalService {
       tenantId,
       userId,
     );
+  }
+
+  async getNotifications(
+    tenantId: string,
+    userId: string,
+  ) {
+    return this.notificationsService
+      .findForUser(
+        tenantId,
+        userId,
+      );
+  }
+
+  async getAttendances(
+    tenantId: string,
+    userId: string,
+  ) {
+    return this.attendancesService
+      .findByUser(
+        tenantId,
+        userId,
+      );
   }
 }
