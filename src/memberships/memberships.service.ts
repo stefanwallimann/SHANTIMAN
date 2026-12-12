@@ -70,6 +70,25 @@ export class MembershipsService {
     });
   }
 
+
+
+  async findByUser(
+    tenantId: string,
+    userId: string,
+  ) {
+
+    return this.membershipsRepository.find({
+      where: {
+        tenantId,
+        userId,
+      },
+
+      order: {
+        createdAt: 'DESC',
+      },
+    });
+  }
+
   async findOne(
     id: string,
     tenantId: string,

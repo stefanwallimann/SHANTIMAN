@@ -50,6 +50,25 @@ export class BookingsService {
     });
   }
 
+
+
+  async findByUser(
+    tenantId: string,
+    userId: string,
+  ) {
+
+    return this.bookingsRepository.find({
+      where: {
+        tenantId,
+        userId,
+      },
+
+      order: {
+        bookedAt: 'DESC',
+      },
+    });
+  }
+
   async findOne(
     id: string,
     tenantId: string,

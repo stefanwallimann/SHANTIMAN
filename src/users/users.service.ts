@@ -54,6 +54,31 @@ export class UsersService {
     return result;
   }
 
+
+
+  async findById(
+    id: string,
+  ) {
+
+    const user =
+      await this.usersRepository.findOne({
+        where: {
+          id,
+        },
+      });
+
+    if (!user) {
+      return null;
+    }
+
+    const {
+      passwordHash,
+      ...result
+    } = user;
+
+    return result;
+  }
+
   async findByEmail(email: string) {
     return this.usersRepository.findOne({
       where: {

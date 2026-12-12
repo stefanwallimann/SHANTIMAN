@@ -1,0 +1,33 @@
+import { Module } from '@nestjs/common';
+
+import { UsersModule }
+  from '../users/users.module.js';
+
+import { MembershipsModule }
+  from '../memberships/memberships.module.js';
+
+import { BookingsModule }
+  from '../bookings/bookings.module.js';
+
+import { MemberPortalController }
+  from './member-portal.controller.js';
+
+import { MemberPortalService }
+  from './member-portal.service.js';
+
+@Module({
+  imports: [
+    UsersModule,
+    MembershipsModule,
+    BookingsModule,
+  ],
+
+  controllers: [
+    MemberPortalController,
+  ],
+
+  providers: [
+    MemberPortalService,
+  ],
+})
+export class MemberPortalModule {}

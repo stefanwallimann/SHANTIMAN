@@ -63,6 +63,10 @@ import {
 
 import { NotificationsModule } from './notifications/notifications.module.js';
 import { WaitlistsModule } from './waitlists/waitlists.module.js';
+
+import { MemberPortalModule }
+  from './member-portal/member-portal.module.js';
+
 import { AttendancesModule }
   from './attendances/attendances.module.js';
 
@@ -134,6 +138,7 @@ import { AttendancesModule }
     WaitlistsModule,
     NotificationsModule,
     RemindersModule,
+    MemberPortalModule,
   ],
 
   controllers: [
