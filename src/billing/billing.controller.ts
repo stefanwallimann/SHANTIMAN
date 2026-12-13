@@ -1,0 +1,134 @@
+import {
+  Controller,
+  Get,
+  Post,
+  Patch,
+  Param,
+  Body,
+  UseGuards,
+} from '@nestjs/common';
+
+import {
+  JwtAuthGuard,
+} from '../auth/guards/jwt-auth.guard.js';
+
+import {
+  TenantId,
+} from '../auth/decorators/tenant-id.decorator.js';
+
+import {
+  BillingService,
+} from './billing.service.js';
+
+import {
+  CreateBillingProductDto,
+} from './dto/create-billing-product.dto.js';
+
+import {
+  UpdateBillingProductDto,
+} from './dto/update-billing-product.dto.js';
+
+@Controller(
+  'billing',
+)
+@UseGuards(
+  JwtAuthGuard,
+)
+export class BillingController {
+
+  constructor(
+    private readonly billingService:
+      BillingService,
+  ) {}
+
+  @Post('products')
+  createProduct(
+    @TenantId()
+    tenantId: string,
+
+    @Body()
+    dto: CreateBillingProductDto,
+  ) {
+
+    return this.billingService.create(
+      tenantId,
+      dto,
+    );
+  }
+
+  @Get('products')
+  getProducts(
+    @TenantId()
+    tenantId: string,
+  ) {
+
+    return this.billingService.findAll(
+      tenantId,
+    );
+  }
+
+
+  @Get('products/active')
+  getActiveProducts(
+    @TenantId()
+    tenantId: string,
+  ) {
+
+    return this.billingService.findActive(
+      tenantId,
+    );
+  }
+
+  @Get('products/:id')
+  getProduct(
+    @TenantId()
+    tenantId: string,
+
+    @Param('id')
+    productId: string,
+  ) {
+
+    return this.billingService.getById(
+      tenantId,
+      productId,
+    );
+  }
+
+  @Patch('products/:id')
+  updateProduct(
+
+    @TenantId()
+    tenantId: string,
+
+    @Param('id')
+    productId: string,
+
+    @Body()
+    dto: UpdateBillingProductDto,
+  ) {
+
+    return this.billingService.update(
+      tenantId,
+      productId,
+      dto,
+    );
+  }
+
+
+  @Patch(
+    'products/:id/deactivate',
+  )
+  deactivateProduct(
+    @TenantId()
+    tenantId: string,
+
+    @Param('id')
+    productId: string,
+  ) {
+
+    return this.billingService.deactivate(
+      tenantId,
+      productId,
+    );
+  }
+}

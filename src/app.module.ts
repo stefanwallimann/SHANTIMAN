@@ -105,6 +105,10 @@ import {
   GdprModule,
 } from './gdpr/gdpr.module.js';
 
+import {
+  BillingModule,
+} from './billing/billing.module.js';
+
 @Module({
   imports: [
 
@@ -182,6 +186,7 @@ import {
     PasswordResetsModule,
     AuditModule,
     GdprModule,
+    BillingModule,
     MemberPortalModule,
   ],
 
