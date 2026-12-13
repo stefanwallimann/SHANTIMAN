@@ -94,4 +94,26 @@ export class UsersService {
       },
     });
   }
+  async markEmailVerified(
+    userId: string,
+  ) {
+
+    const user =
+      await this.usersRepository.findOne({
+        where: {
+          id: userId,
+        },
+      });
+
+    if (!user) {
+      return null;
+    }
+
+    user.emailVerified = true;
+
+    return this.usersRepository.save(
+      user,
+    );
+  }
+
 }

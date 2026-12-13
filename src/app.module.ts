@@ -65,6 +65,10 @@ import {
   RegistrationRequest,
 } from './registration/entities/registration-request.entity.js';
 
+import {
+  EmailVerification,
+} from './email-verifications/entities/email-verification.entity.js';
+
 import { NotificationsModule } from './notifications/notifications.module.js';
 import { WaitlistsModule } from './waitlists/waitlists.module.js';
 
@@ -76,6 +80,10 @@ import { AttendancesModule }
 
 import { RegistrationModule }
   from './registration/registration.module.js';
+
+import {
+  EmailVerificationsModule,
+} from './email-verifications/email-verifications.module.js';
 
 @Module({
   imports: [
@@ -128,6 +136,7 @@ import { RegistrationModule }
         Attendance,
         Notification,
         RegistrationRequest,
+        EmailVerification,
       ],
     }),
 
@@ -147,6 +156,7 @@ import { RegistrationModule }
     NotificationsModule,
     RemindersModule,
     RegistrationModule,
+    EmailVerificationsModule,
     MemberPortalModule,
   ],
 
