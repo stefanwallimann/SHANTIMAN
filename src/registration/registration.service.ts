@@ -1,5 +1,7 @@
 import {
   Injectable,
+  BadRequestException,
+  ConflictException,
 } from '@nestjs/common';
 
 import {
@@ -54,6 +56,32 @@ export class RegistrationService {
     tenantId: string,
     email: string,
   ) {
+
+    const existingUser =
+      await this.usersService.findByEmail(
+        email,
+      );
+
+    if (existingUser) {
+      throw new ConflictException(
+        'User already exists',
+      );
+    }
+
+    const pendingRegistration =
+      await this.repository.findOne({
+        where: {
+          email,
+          status:
+            RegistrationStatus.PENDING,
+        },
+      });
+
+    if (pendingRegistration) {
+      throw new ConflictException(
+        'Registration already pending',
+      );
+    }
 
     const token =
       randomUUID();
@@ -159,8 +187,19 @@ export class RegistrationService {
       );
 
     if (!request) {
-      throw new Error(
+      throw new BadRequestException(
         'Invalid registration token',
+      );
+    }
+
+    const existingUser =
+      await this.usersService.findByEmail(
+        request.email,
+      );
+
+    if (existingUser) {
+      throw new ConflictException(
+        'User already exists',
       );
     }
 
