@@ -115,6 +115,35 @@ export class BillingController {
   }
 
 
+
+  @Get('purchases')
+  getPurchases(
+    @TenantId()
+    tenantId: string,
+  ) {
+
+    return this.billingService.findPurchases(
+      tenantId,
+    );
+  }
+
+  @Get('purchases/:id')
+  getPurchase(
+    @TenantId()
+    tenantId: string,
+
+    @Param('id')
+    purchaseId: string,
+  ) {
+
+    return this.billingService.findPurchaseById(
+      tenantId,
+      purchaseId,
+    );
+  }
+
+
+
   @Patch(
     'products/:id/deactivate',
   )

@@ -89,6 +89,39 @@ export class MembershipsService {
     });
   }
 
+
+  async findTransactions(
+    membershipId: string,
+    tenantId: string,
+  ) {
+
+    const membership =
+      await this.membershipsRepository.findOne({
+        where: {
+          id: membershipId,
+          tenantId,
+        },
+      });
+
+    if (!membership) {
+      throw new NotFoundException(
+        'Membership not found',
+      );
+    }
+
+    return this.transactionsRepository.find({
+      where: {
+        membershipId,
+        tenantId,
+      },
+
+      order: {
+        createdAt: 'DESC',
+      },
+    });
+  }
+
+
   async findOne(
     id: string,
     tenantId: string,

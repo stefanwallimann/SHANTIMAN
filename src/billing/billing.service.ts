@@ -224,6 +224,36 @@ export class BillingService {
 
 
 
+
+  async findPurchases(
+    tenantId: string,
+  ) {
+
+    return this.billingPurchasesRepository.find({
+      where: {
+        tenantId,
+      },
+
+      order: {
+        purchaseDate: 'DESC',
+      },
+    });
+  }
+
+  async findPurchaseById(
+    tenantId: string,
+    purchaseId: string,
+  ) {
+
+    return this.billingPurchasesRepository.findOne({
+      where: {
+        id: purchaseId,
+        tenantId,
+      },
+    });
+  }
+
+
   async activatePurchase(
     tenantId: string,
     purchaseId: string,

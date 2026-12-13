@@ -52,6 +52,25 @@ export class MembershipsController {
     );
   }
 
+
+  @Permissions('settings.manage')
+  @Get(':id/transactions')
+  async findTransactions(
+
+    @Param('id')
+    id: string,
+
+    @TenantId()
+    tenantId: string,
+  ) {
+
+    return this.service.findTransactions(
+      id,
+      tenantId,
+    );
+  }
+
+
   @Permissions('settings.manage')
   @Get(':id')
   async findOne(
