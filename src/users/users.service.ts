@@ -94,6 +94,30 @@ export class UsersService {
       },
     });
   }
+  async softDelete(
+    userId: string,
+  ) {
+
+    const user =
+      await this.usersRepository.findOne({
+        where: {
+          id: userId,
+        },
+      });
+
+    if (!user) {
+      return null;
+    }
+
+    user.deletedAt =
+      new Date();
+
+    return this.usersRepository.save(
+      user,
+    );
+  }
+
+
   async updatePassword(
     userId: string,
     password: string,

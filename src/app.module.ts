@@ -101,6 +101,10 @@ import {
   AuditModule,
 } from './audit/audit.module.js';
 
+import {
+  GdprModule,
+} from './gdpr/gdpr.module.js';
+
 @Module({
   imports: [
 
@@ -177,6 +181,7 @@ import {
     EmailVerificationsModule,
     PasswordResetsModule,
     AuditModule,
+    GdprModule,
     MemberPortalModule,
   ],
 
