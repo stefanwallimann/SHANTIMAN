@@ -127,6 +127,24 @@ export class BillingController {
     );
   }
 
+
+  @Get('purchases/:id/details')
+  getPurchaseDetails(
+
+    @TenantId()
+    tenantId: string,
+
+    @Param('id')
+    purchaseId: string,
+  ) {
+
+    return this.billingService.getPurchaseDetails(
+      tenantId,
+      purchaseId,
+    );
+  }
+
+
   @Get('purchases/:id')
   getPurchase(
     @TenantId()

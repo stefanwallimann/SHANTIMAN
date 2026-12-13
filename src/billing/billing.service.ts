@@ -240,6 +240,67 @@ export class BillingService {
     });
   }
 
+
+  async getPurchaseDetails(
+    tenantId: string,
+    purchaseId: string,
+  ) {
+
+    const purchase =
+      await this.billingPurchasesRepository.findOne({
+        where: {
+          id: purchaseId,
+          tenantId,
+        },
+      });
+
+    if (!purchase) {
+      return null;
+    }
+
+    const billingProduct =
+      await this.billingProductsRepository.findOne({
+        where: {
+          id: purchase.billingProductId,
+          tenantId,
+        },
+      });
+
+    let membershipProduct = null;
+
+    if (
+      purchase.membershipProductId
+    ) {
+
+      membershipProduct =
+        await this.membershipProductsRepository.findOne({
+          where: {
+            id:
+              purchase.membershipProductId,
+            tenantId,
+          },
+        });
+    }
+
+    return {
+      purchase,
+
+      billingProduct,
+
+      membershipProduct,
+
+      activationStatus:
+        purchase.activationStatus,
+
+      fulfilledAt:
+        purchase.fulfilledAt,
+
+      fulfillmentStatus:
+        purchase.fulfillmentStatus,
+    };
+  }
+
+
   async findPurchaseById(
     tenantId: string,
     purchaseId: string,
