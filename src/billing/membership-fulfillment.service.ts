@@ -16,6 +16,10 @@ import {
 } from './entities/billing-purchase.entity.js';
 
 import {
+  BillingPurchaseStatus,
+} from './entities/billing-purchase-status.enum.js';
+
+import {
   MembershipProduct,
 } from '../memberships/entities/membership-product.entity.js';
 
@@ -30,6 +34,10 @@ import {
 import {
   PurchaseFulfillmentStatus,
 } from './entities/purchase-fulfillment-status.enum.js';
+
+import {
+  PurchaseActivationStatus,
+} from './entities/purchase-activation-status.enum.js';
 
 @Injectable()
 export class MembershipFulfillmentService {
@@ -110,6 +118,25 @@ export class MembershipFulfillmentService {
           'Purchase not found',
         );
       }
+
+      if (
+        purchase.status !==
+        BillingPurchaseStatus.COMPLETED
+      ) {
+        throw new Error(
+          'Purchase is not completed',
+        );
+      }
+
+      if (
+        purchase.activationStatus !==
+        PurchaseActivationStatus.ACTIVATED
+      ) {
+        throw new Error(
+          'Purchase is not activated',
+        );
+      }
+
 
       if (
         purchase.fulfillmentStatus ===
