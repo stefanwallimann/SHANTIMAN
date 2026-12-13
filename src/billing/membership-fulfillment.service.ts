@@ -22,6 +22,10 @@ import {
   Membership,
 } from '../memberships/entities/membership.entity.js';
 
+import {
+  PurchaseFulfillmentStatus,
+} from './entities/purchase-fulfillment-status.enum.js';
+
 @Injectable()
 export class MembershipFulfillmentService {
 
@@ -120,6 +124,15 @@ export class MembershipFulfillmentService {
     }
 
     if (
+      purchase.fulfillmentStatus ===
+      PurchaseFulfillmentStatus.FULFILLED
+    ) {
+      throw new Error(
+        'Purchase already fulfilled',
+      );
+    }
+
+    if (
       !purchase.membershipProductId
     ) {
       throw new Error(
@@ -146,6 +159,17 @@ export class MembershipFulfillmentService {
         membershipProduct,
       );
 
+    purchase.fulfillmentStatus =
+      PurchaseFulfillmentStatus.FULFILLED;
+
+    purchase.fulfilledAt =
+      new Date();
+
+    await this.billingPurchasesRepository
+      .save(
+        purchase,
+      );
+
     return {
       success: true,
       purchaseId,
@@ -159,6 +183,8 @@ export class MembershipFulfillmentService {
         membership.remainingCredits,
       expiresAt:
         membership.expiresAt,
+      fulfillmentStatus:
+        purchase.fulfillmentStatus,
     };
   }
 }

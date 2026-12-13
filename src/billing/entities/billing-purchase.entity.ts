@@ -15,6 +15,10 @@ import {
   PurchaseActivationStatus,
 } from './purchase-activation-status.enum.js';
 
+import {
+  PurchaseFulfillmentStatus,
+} from './purchase-fulfillment-status.enum.js';
+
 @Entity('billing_purchases')
 export class BillingPurchase {
 
@@ -77,6 +81,22 @@ export class BillingPurchase {
     nullable: true,
   })
   activatedAt?: Date;
+
+  @Column({
+    name: 'fulfillment_status',
+    type: 'enum',
+    enum: PurchaseFulfillmentStatus,
+    default:
+      PurchaseFulfillmentStatus.NOT_FULFILLED,
+  })
+  fulfillmentStatus!:
+    PurchaseFulfillmentStatus;
+
+  @Column({
+    name: 'fulfilled_at',
+    nullable: true,
+  })
+  fulfilledAt?: Date;
 
   @CreateDateColumn()
   createdAt!: Date;
