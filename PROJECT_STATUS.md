@@ -140,6 +140,16 @@ Titel:
 
 ✅ emailVerified (MVP)
 
+✅ Duplicate User Protection
+
+✅ Duplicate Pending Protection
+
+✅ Token Validation
+
+✅ Token Expiration Validation
+
+✅ Registration Unit Tests
+
 ---
 
 # Letzter erfolgreicher Test
@@ -163,7 +173,15 @@ Registration COMPLETED
 
 ---
 
+045C Duplicate User Protection
+✅
+
+045D Registration Token Validation
+✅
+
+---
+
 # Nächster Commit
 
-045C Duplicate User Protection
+046 Email Verification
 

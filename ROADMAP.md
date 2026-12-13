@@ -84,15 +84,21 @@
 
 ---
 
+## Fertig
+
+✅ 045C Duplicate User Protection
+
+✅ 045D Registration Token Validation
+
+---
+
 ## Als Nächstes
 
-🔜 045C Duplicate User Protection
+🔜 046 Email Verification
 
 ---
 
 ## Geplant
-
-📋 046 Email Verification
 
 📋 047 Password Reset
 
