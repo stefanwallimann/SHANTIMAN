@@ -69,6 +69,10 @@ import {
   EmailVerification,
 } from './email-verifications/entities/email-verification.entity.js';
 
+import {
+  PasswordReset,
+} from './password-resets/entities/password-reset.entity.js';
+
 import { NotificationsModule } from './notifications/notifications.module.js';
 import { WaitlistsModule } from './waitlists/waitlists.module.js';
 
@@ -84,6 +88,10 @@ import { RegistrationModule }
 import {
   EmailVerificationsModule,
 } from './email-verifications/email-verifications.module.js';
+
+import {
+  PasswordResetsModule,
+} from './password-resets/password-resets.module.js';
 
 @Module({
   imports: [
@@ -137,6 +145,7 @@ import {
         Notification,
         RegistrationRequest,
         EmailVerification,
+        PasswordReset,
       ],
     }),
 
@@ -157,6 +166,7 @@ import {
     RemindersModule,
     RegistrationModule,
     EmailVerificationsModule,
+    PasswordResetsModule,
     MemberPortalModule,
   ],
 

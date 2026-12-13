@@ -16,6 +16,9 @@ import { RegistrationStatus }
 import { UsersService }
   from '../users/users.service.js';
 
+import { EmailVerificationsService }
+  from '../email-verifications/email-verifications.service.js';
+
 describe('RegistrationService', () => {
   let service: RegistrationService;
 
@@ -45,6 +48,19 @@ describe('RegistrationService', () => {
             provide: UsersService,
             useValue: {
               findByEmail: async () => null,
+            },
+          },
+
+          {
+            provide:
+              EmailVerificationsService,
+
+            useValue: {
+              createVerification:
+                async () => ({
+                  token:
+                    'test-token',
+                }),
             },
           },
         ],
