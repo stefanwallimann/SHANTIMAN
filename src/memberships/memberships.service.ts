@@ -101,6 +101,138 @@ export class MembershipsService {
     });
   }
 
+
+  async rebuildMembershipBalance(
+    membershipId: string,
+    tenantId: string,
+  ) {
+
+    const membership =
+      await this.membershipsRepository.findOne({
+        where: {
+          id: membershipId,
+          tenantId,
+        },
+      });
+
+    if (!membership) {
+      throw new NotFoundException(
+        'Membership not found',
+      );
+    }
+
+    const transactions =
+      await this.transactionsRepository.find({
+        where: {
+          membershipId,
+          tenantId,
+        },
+      });
+
+    const balance =
+      transactions.reduce(
+        (sum, tx) =>
+          sum + tx.creditsChange,
+        0,
+      );
+
+    membership.remainingCredits =
+      balance;
+
+    await this.membershipsRepository.save(
+      membership,
+    );
+
+    return {
+      membershipId,
+      balance,
+    };
+  }
+
+  async rebuildAllMembershipBalances(
+    tenantId: string,
+  ) {
+
+    const memberships =
+      await this.membershipsRepository.find({
+        where: {
+          tenantId,
+        },
+      });
+
+    const results = [];
+
+    for (
+      const membership
+      of memberships
+    ) {
+
+      results.push(
+        await this.rebuildMembershipBalance(
+          membership.id,
+          tenantId,
+        ),
+      );
+    }
+
+    return results;
+  }
+
+
+  async adjustCredits(
+    membershipId: string,
+    tenantId: string,
+    creditsChange: number,
+    reason: string,
+  ) {
+
+    const membership =
+      await this.membershipsRepository.findOne({
+        where: {
+          id: membershipId,
+          tenantId,
+        },
+      });
+
+    if (!membership) {
+      throw new NotFoundException(
+        'Membership not found',
+      );
+    }
+
+    await this.transactionsRepository.save(
+      this.transactionsRepository.create({
+        tenantId,
+
+        membershipId:
+          membership.id,
+
+        creditsChange,
+
+        description:
+          `MANUAL_ADJUSTMENT: ${reason}`,
+      }),
+    );
+
+    const rebuilt =
+      await this.rebuildMembershipBalance(
+        membership.id,
+        tenantId,
+      );
+
+    return {
+      membershipId:
+        membership.id,
+
+      creditsChange,
+
+      reason,
+
+      balance:
+        rebuilt.balance,
+    };
+  }
+
   async create(
     dto: CreateMembershipDto,
     tenantId: string,

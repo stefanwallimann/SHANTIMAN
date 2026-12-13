@@ -14,6 +14,10 @@ import { MembershipsService }
 import { CreateMembershipDto }
   from './dto/create-membership.dto.js';
 
+import {
+  AdjustMembershipCreditsDto,
+} from './dto/adjust-membership-credits.dto.js';
+
 import { JwtAuthGuard }
   from '../auth/guards/jwt-auth.guard.js';
 
@@ -62,6 +66,35 @@ export class MembershipsController {
       tenantId,
     );
   }
+
+
+  @Permissions('settings.manage')
+  @Post(':id/adjust-credits')
+  async adjustCredits(
+
+    @Param('id')
+    id: string,
+
+    @Body(
+      new ValidationPipe({
+        whitelist: true,
+      }),
+    )
+    dto:
+      AdjustMembershipCreditsDto,
+
+    @TenantId()
+    tenantId: string,
+  ) {
+
+    return this.service.adjustCredits(
+      id,
+      tenantId,
+      dto.creditsChange,
+      dto.reason,
+    );
+  }
+
 
   @Permissions('settings.manage')
   @Post()
