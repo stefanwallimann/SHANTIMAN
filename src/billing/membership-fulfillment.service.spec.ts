@@ -26,6 +26,10 @@ import {
   Membership,
 } from '../memberships/entities/membership.entity.js';
 
+import {
+  MembershipTransaction,
+} from '../memberships/entities/membership-transaction.entity.js';
+
 describe(
   'MembershipFulfillmentService',
   () => {
@@ -62,6 +66,14 @@ describe(
                 provide:
                   getRepositoryToken(
                     Membership,
+                  ),
+                useValue: {},
+              },
+
+              {
+                provide:
+                  getRepositoryToken(
+                    MembershipTransaction,
                   ),
                 useValue: {},
               },

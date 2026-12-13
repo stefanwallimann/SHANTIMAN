@@ -24,6 +24,10 @@ import {
 } from '../memberships/entities/membership.entity.js';
 
 import {
+  MembershipTransaction,
+} from '../memberships/entities/membership-transaction.entity.js';
+
+import {
   PurchaseFulfillmentStatus,
 } from './entities/purchase-fulfillment-status.enum.js';
 
@@ -49,6 +53,12 @@ export class MembershipFulfillmentService {
     )
     private readonly membershipsRepository:
       Repository<Membership>,
+
+    @InjectRepository(
+      MembershipTransaction,
+    )
+    private readonly membershipTransactionsRepository:
+      Repository<MembershipTransaction>,
 
     private readonly dataSource:
       DataSource,
@@ -166,6 +176,33 @@ export class MembershipFulfillmentService {
       await queryRunner.manager.save(
         membership,
       );
+
+      if (
+        membership.remainingCredits
+      ) {
+
+        const transaction =
+          queryRunner.manager.create(
+            MembershipTransaction,
+            {
+              tenantId:
+                purchase.tenantId,
+
+              membershipId:
+                membership.id,
+
+              creditsChange:
+                membership.remainingCredits,
+
+              description:
+                'INITIAL_CREDITS',
+            },
+          );
+
+        await queryRunner.manager.save(
+          transaction,
+        );
+      }
 
       purchase.fulfillmentStatus =
         PurchaseFulfillmentStatus.FULFILLED;
