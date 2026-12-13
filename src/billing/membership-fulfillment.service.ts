@@ -46,8 +46,28 @@ export class MembershipFulfillmentService {
       Repository<Membership>,
   ) {}
 
+  private calculateExpiryDate(
+    validityDays?: number,
+  ) {
+
+    if (!validityDays) {
+      return undefined;
+    }
+
+    const expiresAt =
+      new Date();
+
+    expiresAt.setDate(
+      expiresAt.getDate()
+      + validityDays,
+    );
+
+    return expiresAt;
+  }
+
   private async createMembership(
     purchase: BillingPurchase,
+    membershipProduct: MembershipProduct,
   ) {
 
     const membership =
@@ -69,10 +89,12 @@ export class MembershipFulfillmentService {
           new Date(),
 
         expiresAt:
-          undefined,
+          this.calculateExpiryDate(
+            membershipProduct.validityDays,
+          ),
 
         remainingCredits:
-          undefined,
+          membershipProduct.credits,
       });
 
     return this.membershipsRepository.save(
@@ -121,6 +143,7 @@ export class MembershipFulfillmentService {
     const membership =
       await this.createMembership(
         purchase,
+        membershipProduct,
       );
 
     return {
@@ -132,6 +155,10 @@ export class MembershipFulfillmentService {
         true,
       membershipId:
         membership.id,
+      credits:
+        membership.remainingCredits,
+      expiresAt:
+        membership.expiresAt,
     };
   }
 }
