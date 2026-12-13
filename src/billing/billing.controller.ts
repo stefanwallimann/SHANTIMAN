@@ -64,6 +64,28 @@ export class BillingController {
     );
   }
 
+
+  @Patch(
+    'purchases/:id/complete-and-process',
+  )
+  completeAndProcessPurchase(
+
+    @TenantId()
+    tenantId: string,
+
+    @Param('id')
+    purchaseId: string,
+  ) {
+
+    return this.billingService
+      .completeAndProcessPurchase(
+        tenantId,
+        purchaseId,
+      );
+  }
+
+
+
   @Patch('purchases/:id/complete')
   completePurchase(
 

@@ -27,6 +27,10 @@ import {
 } from './entities/billing-purchase-status.enum.js';
 
 import {
+  BillingFulfillmentService,
+} from './billing-fulfillment.service.js';
+
+import {
   PurchaseActivationStatus,
 } from './entities/purchase-activation-status.enum.js';
 
@@ -85,6 +89,9 @@ export class BillingService {
     )
     private readonly billingPurchasesRepository:
       Repository<BillingPurchase>,
+
+    private readonly billingFulfillmentService:
+      BillingFulfillmentService,
   ) {}
 
   async create(
@@ -282,6 +289,58 @@ export class BillingService {
     return this.billingPurchasesRepository.save(
       purchase,
     );
+  }
+
+
+
+  async completeAndProcessPurchase(
+    tenantId: string,
+    purchaseId: string,
+  ) {
+
+    const purchase =
+      await this.completePurchase(
+        tenantId,
+        purchaseId,
+      );
+
+    if (!purchase) {
+      return null;
+    }
+
+    const activated =
+      await this.activatePurchase(
+        tenantId,
+        purchase.id,
+      );
+
+    const billingProduct =
+      await this.billingProductsRepository.findOne({
+        where: {
+          id:
+            purchase.billingProductId,
+          tenantId,
+        },
+      });
+
+    if (!billingProduct) {
+      throw new Error(
+        'BillingProduct not found',
+      );
+    }
+
+    const fulfillment =
+      await this.billingFulfillmentService
+        .fulfillPurchase(
+          purchase.id,
+          billingProduct.type,
+        );
+
+    return {
+      purchase,
+      activated,
+      fulfillment,
+    };
   }
 
 

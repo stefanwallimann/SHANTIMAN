@@ -11,6 +11,10 @@ import {
 } from './billing.service.js';
 
 import {
+  BillingFulfillmentService,
+} from './billing-fulfillment.service.js';
+
+import {
   BillingProduct,
 } from './entities/billing-product.entity.js';
 
@@ -43,7 +47,6 @@ describe(
                   getRepositoryToken(
                     BillingProduct,
                   ),
-
                 useValue: {},
               },
 
@@ -52,7 +55,6 @@ describe(
                   getRepositoryToken(
                     MembershipProduct,
                   ),
-
                 useValue: {},
               },
 
@@ -61,7 +63,12 @@ describe(
                   getRepositoryToken(
                     BillingPurchase,
                   ),
+                useValue: {},
+              },
 
+              {
+                provide:
+                  BillingFulfillmentService,
                 useValue: {},
               },
             ],
