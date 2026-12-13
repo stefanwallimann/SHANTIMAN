@@ -63,14 +63,13 @@ export class RegistrationController {
   @Get(':token')
   async validateToken(
     @Param('token')
-    _token: string,
+    token: string,
   ) {
 
-    return {
-      valid: true,
-      message:
-        'Registration token validation endpoint ready.',
-    };
+    return this.registrationService
+      .validateToken(
+        token,
+      );
   }
 
   @Post('complete')

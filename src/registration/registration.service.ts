@@ -150,6 +150,45 @@ export class RegistrationService {
     return null;
   }
 
+  async validateToken(
+    token: string,
+  ) {
+
+    const request =
+      await this.findByToken(
+        token,
+      );
+
+    if (!request) {
+      return {
+        valid: false,
+      };
+    }
+
+    if (
+      request.status !==
+      RegistrationStatus.PENDING
+    ) {
+      return {
+        valid: false,
+      };
+    }
+
+    if (
+      request.expiresAt <=
+      new Date()
+    ) {
+      return {
+        valid: false,
+      };
+    }
+
+    return {
+      valid: true,
+    };
+  }
+
+
   async markCompleted(
     id: string,
   ) {
