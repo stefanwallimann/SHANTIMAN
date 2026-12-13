@@ -26,6 +26,10 @@ import {
   UsersService,
 } from '../users/users.service.js';
 
+import {
+  AuditService,
+} from '../audit/audit.service.js';
+
 @Injectable()
 export class EmailVerificationsService {
 
@@ -38,6 +42,9 @@ export class EmailVerificationsService {
 
     private readonly usersService:
       UsersService,
+
+    private readonly auditService:
+      AuditService,
   ) {}
 
   async createVerification(
@@ -139,6 +146,25 @@ export class EmailVerificationsService {
       .markEmailVerified(
         verification.userId,
       );
+
+    await this.auditService.log({
+      action:
+        'EMAIL_VERIFIED',
+
+      userId:
+        verification.userId,
+
+      resourceType:
+        'User',
+
+      resourceId:
+        verification.userId,
+
+      metadata: {
+        source:
+          'email-verification',
+      },
+    });
 
     return {
       verified: true,

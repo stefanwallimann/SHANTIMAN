@@ -18,6 +18,10 @@ import {
   UsersService,
 } from '../users/users.service.js';
 
+import {
+  AuditService,
+} from '../audit/audit.service.js';
+
 describe(
   'PasswordResetsService',
   () => {
@@ -45,6 +49,16 @@ describe(
                   UsersService,
                 useValue: {
                   updatePassword:
+                    async () => null,
+                },
+              },
+
+              {
+                provide:
+                  AuditService,
+
+                useValue: {
+                  log:
                     async () => null,
                 },
               },

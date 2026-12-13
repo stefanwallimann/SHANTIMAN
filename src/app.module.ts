@@ -73,6 +73,10 @@ import {
   PasswordReset,
 } from './password-resets/entities/password-reset.entity.js';
 
+import {
+  AuditLog,
+} from './audit/entities/audit-log.entity.js';
+
 import { NotificationsModule } from './notifications/notifications.module.js';
 import { WaitlistsModule } from './waitlists/waitlists.module.js';
 
@@ -92,6 +96,10 @@ import {
 import {
   PasswordResetsModule,
 } from './password-resets/password-resets.module.js';
+
+import {
+  AuditModule,
+} from './audit/audit.module.js';
 
 @Module({
   imports: [
@@ -146,6 +154,7 @@ import {
         RegistrationRequest,
         EmailVerification,
         PasswordReset,
+        AuditLog,
       ],
     }),
 
@@ -167,6 +176,7 @@ import {
     RegistrationModule,
     EmailVerificationsModule,
     PasswordResetsModule,
+    AuditModule,
     MemberPortalModule,
   ],
 

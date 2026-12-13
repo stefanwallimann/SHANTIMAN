@@ -22,12 +22,17 @@ import {
   UsersModule,
 } from '../users/users.module.js';
 
+import {
+  AuditModule,
+} from '../audit/audit.module.js';
+
 @Module({
   imports: [
     TypeOrmModule.forFeature([
       EmailVerification,
     ]),
     UsersModule,
+    AuditModule,
   ],
   controllers: [
     EmailVerificationsController,

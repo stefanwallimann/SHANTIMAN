@@ -26,6 +26,10 @@ import {
   UsersService,
 } from '../users/users.service.js';
 
+import {
+  AuditService,
+} from '../audit/audit.service.js';
+
 @Injectable()
 export class PasswordResetsService {
 
@@ -38,11 +42,26 @@ export class PasswordResetsService {
 
     private readonly usersService:
       UsersService,
+
+    private readonly auditService:
+      AuditService,
   ) {}
 
   async createReset(
-    userId: string,
+    email: string,
   ) {
+
+    const user =
+      await this.usersService.findByEmail(
+        email,
+      );
+
+    if (!user) {
+      return null;
+    }
+
+    const userId =
+      user.id;
 
     const token =
       randomUUID();
@@ -135,6 +154,25 @@ export class PasswordResetsService {
         reset.userId,
         password,
       );
+
+    await this.auditService.log({
+      action:
+        'PASSWORD_RESET_COMPLETED',
+
+      userId:
+        reset.userId,
+
+      resourceType:
+        'User',
+
+      resourceId:
+        reset.userId,
+
+      metadata: {
+        source:
+          'password-reset',
+      },
+    });
 
     reset.usedAt =
       new Date();

@@ -22,12 +22,17 @@ import {
   UsersModule,
 } from '../users/users.module.js';
 
+import {
+  AuditModule,
+} from '../audit/audit.module.js';
+
 @Module({
   imports: [
     TypeOrmModule.forFeature([
       PasswordReset,
     ]),
     UsersModule,
+    AuditModule,
   ],
 
   controllers: [

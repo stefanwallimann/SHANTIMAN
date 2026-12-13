@@ -19,6 +19,9 @@ import { UsersService }
 import { EmailVerificationsService }
   from '../email-verifications/email-verifications.service.js';
 
+import { AuditService }
+  from '../audit/audit.service.js';
+
 describe('RegistrationService', () => {
   let service: RegistrationService;
 
@@ -61,6 +64,16 @@ describe('RegistrationService', () => {
                   token:
                     'test-token',
                 }),
+            },
+          },
+
+          {
+            provide:
+              AuditService,
+
+            useValue: {
+              log:
+                async () => null,
             },
           },
         ],

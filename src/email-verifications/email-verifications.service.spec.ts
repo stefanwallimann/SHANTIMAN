@@ -18,6 +18,10 @@ import {
   UsersService,
 } from '../users/users.service.js';
 
+import {
+  AuditService,
+} from '../audit/audit.service.js';
+
 describe(
   'EmailVerificationsService',
   () => {
@@ -46,6 +50,16 @@ describe(
                   UsersService,
                 useValue: {
                   markEmailVerified:
+                    async () => null,
+                },
+              },
+
+              {
+                provide:
+                  AuditService,
+
+                useValue: {
+                  log:
                     async () => null,
                 },
               },

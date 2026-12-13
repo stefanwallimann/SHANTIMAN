@@ -35,6 +35,10 @@ import {
   EmailVerificationsService,
 } from '../email-verifications/email-verifications.service.js';
 
+import {
+  AuditService,
+} from '../audit/audit.service.js';
+
 @Injectable()
 export class RegistrationService {
 
@@ -57,6 +61,9 @@ export class RegistrationService {
 
     private readonly emailVerificationsService:
       EmailVerificationsService,
+
+    private readonly auditService:
+      AuditService,
   ) {}
 
   async createRequest(
@@ -272,6 +279,28 @@ export class RegistrationService {
     await this.markCompleted(
       request.id,
     );
+
+    await this.auditService.log({
+      action:
+        'USER_REGISTERED',
+
+      tenantId:
+        request.tenantId,
+
+      userId:
+        user.id,
+
+      resourceType:
+        'User',
+
+      resourceId:
+        user.id,
+
+      metadata: {
+        email:
+          request.email,
+      },
+    });
 
     return {
       success: true,
