@@ -6,8 +6,17 @@ import {
   BillingProductType,
 } from './entities/billing-product-type.enum.js';
 
+import {
+  MembershipFulfillmentService,
+} from './membership-fulfillment.service.js';
+
 @Injectable()
 export class BillingFulfillmentService {
+
+  constructor(
+    private readonly membershipFulfillmentService:
+      MembershipFulfillmentService,
+  ) {}
 
   determineFulfillmentType(
     productType: BillingProductType,
@@ -42,6 +51,18 @@ export class BillingFulfillmentService {
     productType:
       BillingProductType,
   ) {
+
+    if (
+      productType ===
+      BillingProductType.MEMBERSHIP
+    ) {
+
+      return this
+        .membershipFulfillmentService
+        .fulfillMembershipPurchase(
+          purchaseId,
+        );
+    }
 
     const fulfillmentType =
       this.determineFulfillmentType(

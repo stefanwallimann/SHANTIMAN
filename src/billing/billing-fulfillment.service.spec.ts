@@ -6,6 +6,10 @@ import {
   BillingFulfillmentService,
 } from './billing-fulfillment.service.js';
 
+import {
+  MembershipFulfillmentService,
+} from './membership-fulfillment.service.js';
+
 describe(
   'BillingFulfillmentService',
   () => {
@@ -19,7 +23,20 @@ describe(
         const module =
           await Test.createTestingModule({
             providers: [
+
               BillingFulfillmentService,
+
+              {
+                provide:
+                  MembershipFulfillmentService,
+
+                useValue: {
+                  fulfillMembershipPurchase:
+                    async () => ({
+                      success: true,
+                    }),
+                },
+              },
             ],
           }).compile();
 

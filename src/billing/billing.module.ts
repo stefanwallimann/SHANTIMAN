@@ -27,6 +27,10 @@ import {
 } from './billing-fulfillment.service.js';
 
 import {
+  MembershipFulfillmentService,
+} from './membership-fulfillment.service.js';
+
+import {
   BillingController,
 } from './billing.controller.js';
 
@@ -46,11 +50,13 @@ import {
   providers: [
     BillingService,
     BillingFulfillmentService,
+    MembershipFulfillmentService,
   ],
 
   exports: [
     BillingService,
     BillingFulfillmentService,
+    MembershipFulfillmentService,
   ],
 })
 export class BillingModule {}
