@@ -19,6 +19,10 @@ import {
 } from '../memberships/entities/membership-product.entity.js';
 
 import {
+  Membership,
+} from '../memberships/entities/membership.entity.js';
+
+import {
   BillingService,
 } from './billing.service.js';
 
@@ -40,6 +44,7 @@ import {
       BillingProduct,
       BillingPurchase,
       MembershipProduct,
+      Membership,
     ]),
   ],
 

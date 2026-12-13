@@ -3,8 +3,24 @@ import {
 } from '@nestjs/testing';
 
 import {
+  getRepositoryToken,
+} from '@nestjs/typeorm';
+
+import {
   MembershipFulfillmentService,
 } from './membership-fulfillment.service.js';
+
+import {
+  BillingPurchase,
+} from './entities/billing-purchase.entity.js';
+
+import {
+  MembershipProduct,
+} from '../memberships/entities/membership-product.entity.js';
+
+import {
+  Membership,
+} from '../memberships/entities/membership.entity.js';
 
 describe(
   'MembershipFulfillmentService',
@@ -19,7 +35,35 @@ describe(
         const module =
           await Test.createTestingModule({
             providers: [
+
               MembershipFulfillmentService,
+
+              {
+                provide:
+                  getRepositoryToken(
+                    BillingPurchase,
+                  ),
+
+                useValue: {},
+              },
+
+              {
+                provide:
+                  getRepositoryToken(
+                    MembershipProduct,
+                  ),
+
+                useValue: {},
+              },
+
+              {
+                provide:
+                  getRepositoryToken(
+                    Membership,
+                  ),
+
+                useValue: {},
+              },
             ],
           }).compile();
 
