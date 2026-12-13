@@ -1,12 +1,12 @@
 # SHANTIMAN Backend - Project Status
 
-Stand: 12.12.2026
+Stand: 13.12.2026
 
 Aktueller Git Commit:
-85f3a25
+ed74f56
 
 Titel:
-045B registration user creation workflow
+048 audit logging for security events
 
 ---
 
@@ -185,3 +185,32 @@ Registration COMPLETED
 
 046 Email Verification
 
+
+
+---
+
+## Security Workflows
+
+✅ Registration Workflow
+
+✅ Email Verification
+
+✅ Password Reset
+
+✅ Security Audit Logging
+
+---
+
+## Audit Events
+
+✅ USER_REGISTERED
+
+✅ EMAIL_VERIFIED
+
+✅ PASSWORD_RESET_COMPLETED
+
+---
+
+# Nächster Commit
+
+049 GDPR Self Service

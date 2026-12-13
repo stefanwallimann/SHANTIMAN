@@ -92,17 +92,27 @@
 
 ---
 
+## Fertig
+
+✅ 046 Email Verification Workflow
+
+✅ 047 Password Reset Workflow
+
+✅ 048 Audit Logging for Security Events
+
+---
+
 ## Als Nächstes
 
-🔜 046 Email Verification
+🔜 049 GDPR Self Service
 
 ---
 
 ## Geplant
 
-📋 047 Password Reset
+📋 050 Public Booking Links
 
-📋 048 Registration Audit Logging
+📋 051 Billing & Payments
 
-📋 049 GDPR Self Service
+📋 052 Public Course Catalogue
 
