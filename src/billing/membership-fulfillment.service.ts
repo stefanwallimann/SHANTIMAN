@@ -8,6 +8,7 @@ import {
 
 import {
   Repository,
+  DataSource,
 } from 'typeorm';
 
 import {
@@ -48,6 +49,9 @@ export class MembershipFulfillmentService {
     )
     private readonly membershipsRepository:
       Repository<Membership>,
+
+    private readonly dataSource:
+      DataSource,
   ) {}
 
   private calculateExpiryDate(
@@ -69,122 +73,137 @@ export class MembershipFulfillmentService {
     return expiresAt;
   }
 
-  private async createMembership(
-    purchase: BillingPurchase,
-    membershipProduct: MembershipProduct,
-  ) {
-
-    const membership =
-      this.membershipsRepository.create({
-
-        tenantId:
-          purchase.tenantId,
-
-        userId:
-          purchase.userId,
-
-        membershipProductId:
-          purchase.membershipProductId!,
-
-        status:
-          'ACTIVE',
-
-        startsAt:
-          new Date(),
-
-        expiresAt:
-          this.calculateExpiryDate(
-            membershipProduct.validityDays,
-          ),
-
-        remainingCredits:
-          membershipProduct.credits,
-      });
-
-    return this.membershipsRepository.save(
-      membership,
-    );
-  }
-
   async fulfillMembershipPurchase(
     purchaseId: string,
   ) {
 
-    const purchase =
-      await this.billingPurchasesRepository.findOne({
-        where: {
-          id: purchaseId,
-        },
-      });
+    const queryRunner =
+      this.dataSource.createQueryRunner();
 
-    if (!purchase) {
-      throw new Error(
-        'Purchase not found',
+    await queryRunner.connect();
+    await queryRunner.startTransaction();
+
+    try {
+
+      const purchase =
+        await queryRunner.manager.findOne(
+          BillingPurchase,
+          {
+            where: {
+              id: purchaseId,
+            },
+          },
+        );
+
+      if (!purchase) {
+        throw new Error(
+          'Purchase not found',
+        );
+      }
+
+      if (
+        purchase.fulfillmentStatus ===
+        PurchaseFulfillmentStatus.FULFILLED
+      ) {
+        throw new Error(
+          'Purchase already fulfilled',
+        );
+      }
+
+      if (
+        !purchase.membershipProductId
+      ) {
+        throw new Error(
+          'Purchase has no membership product',
+        );
+      }
+
+      const membershipProduct =
+        await queryRunner.manager.findOne(
+          MembershipProduct,
+          {
+            where: {
+              id: purchase.membershipProductId,
+            },
+          },
+        );
+
+      if (!membershipProduct) {
+        throw new Error(
+          'MembershipProduct not found',
+        );
+      }
+
+      const membership =
+        queryRunner.manager.create(
+          Membership,
+          {
+            tenantId:
+              purchase.tenantId,
+
+            userId:
+              purchase.userId,
+
+            membershipProductId:
+              purchase.membershipProductId,
+
+            status:
+              'ACTIVE',
+
+            startsAt:
+              new Date(),
+
+            expiresAt:
+              this.calculateExpiryDate(
+                membershipProduct.validityDays,
+              ),
+
+            remainingCredits:
+              membershipProduct.credits,
+          },
+        );
+
+      await queryRunner.manager.save(
+        membership,
       );
-    }
 
-    if (
-      purchase.fulfillmentStatus ===
-      PurchaseFulfillmentStatus.FULFILLED
-    ) {
-      throw new Error(
-        'Purchase already fulfilled',
-      );
-    }
+      purchase.fulfillmentStatus =
+        PurchaseFulfillmentStatus.FULFILLED;
 
-    if (
-      !purchase.membershipProductId
-    ) {
-      throw new Error(
-        'Purchase has no membership product',
-      );
-    }
+      purchase.fulfilledAt =
+        new Date();
 
-    const membershipProduct =
-      await this.membershipProductsRepository.findOne({
-        where: {
-          id: purchase.membershipProductId,
-        },
-      });
-
-    if (!membershipProduct) {
-      throw new Error(
-        'MembershipProduct not found',
-      );
-    }
-
-    const membership =
-      await this.createMembership(
+      await queryRunner.manager.save(
         purchase,
-        membershipProduct,
       );
 
-    purchase.fulfillmentStatus =
-      PurchaseFulfillmentStatus.FULFILLED;
+      await queryRunner.commitTransaction();
 
-    purchase.fulfilledAt =
-      new Date();
+      return {
+        success: true,
+        purchaseId,
+        fulfillmentType:
+          'MEMBERSHIP',
+        membershipCreated:
+          true,
+        membershipId:
+          membership.id,
+        credits:
+          membership.remainingCredits,
+        expiresAt:
+          membership.expiresAt,
+        fulfillmentStatus:
+          purchase.fulfillmentStatus,
+      };
 
-    await this.billingPurchasesRepository
-      .save(
-        purchase,
-      );
+    } catch (error) {
 
-    return {
-      success: true,
-      purchaseId,
-      fulfillmentType:
-        'MEMBERSHIP',
-      membershipCreated:
-        true,
-      membershipId:
-        membership.id,
-      credits:
-        membership.remainingCredits,
-      expiresAt:
-        membership.expiresAt,
-      fulfillmentStatus:
-        purchase.fulfillmentStatus,
-    };
+      await queryRunner.rollbackTransaction();
+      throw error;
+
+    } finally {
+
+      await queryRunner.release();
+    }
   }
 }

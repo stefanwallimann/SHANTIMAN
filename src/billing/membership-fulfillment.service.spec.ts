@@ -7,6 +7,10 @@ import {
 } from '@nestjs/typeorm';
 
 import {
+  DataSource,
+} from 'typeorm';
+
+import {
   MembershipFulfillmentService,
 } from './membership-fulfillment.service.js';
 
@@ -43,7 +47,6 @@ describe(
                   getRepositoryToken(
                     BillingPurchase,
                   ),
-
                 useValue: {},
               },
 
@@ -52,7 +55,6 @@ describe(
                   getRepositoryToken(
                     MembershipProduct,
                   ),
-
                 useValue: {},
               },
 
@@ -61,7 +63,12 @@ describe(
                   getRepositoryToken(
                     Membership,
                   ),
+                useValue: {},
+              },
 
+              {
+                provide:
+                  DataSource,
                 useValue: {},
               },
             ],
