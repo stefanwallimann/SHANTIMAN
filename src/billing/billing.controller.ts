@@ -28,6 +28,10 @@ import {
   UpdateBillingProductDto,
 } from './dto/update-billing-product.dto.js';
 
+import {
+  CreatePurchaseDto,
+} from './dto/create-purchase.dto.js';
+
 @Controller(
   'billing',
 )
@@ -40,6 +44,43 @@ export class BillingController {
     private readonly billingService:
       BillingService,
   ) {}
+
+
+  @Post('purchases')
+  createPurchase(
+
+    @TenantId()
+    tenantId: string,
+
+    @Body()
+    dto: CreatePurchaseDto,
+  ) {
+
+    return this.billingService.createPurchase(
+      tenantId,
+      dto.billingProductId,
+      dto.userId,
+      dto.membershipProductId,
+    );
+  }
+
+  @Patch('purchases/:id/complete')
+  completePurchase(
+
+    @TenantId()
+    tenantId: string,
+
+    @Param('id')
+    purchaseId: string,
+  ) {
+
+    return this.billingService.completePurchase(
+      tenantId,
+      purchaseId,
+    );
+  }
+
+
 
   @Post('products')
   createProduct(

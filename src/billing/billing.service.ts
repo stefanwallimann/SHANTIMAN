@@ -225,6 +225,66 @@ export class BillingService {
 
 
 
+
+  async createPurchase(
+    tenantId: string,
+    billingProductId: string,
+    userId: string,
+    membershipProductId?: string,
+  ) {
+
+    const purchase =
+      this.billingPurchasesRepository.create({
+
+        tenantId,
+
+        billingProductId,
+
+        membershipProductId,
+
+        userId,
+
+        status:
+          BillingPurchaseStatus.PENDING,
+
+        activationStatus:
+          PurchaseActivationStatus.NOT_ACTIVATED,
+
+        purchaseDate:
+          new Date(),
+      });
+
+    return this.billingPurchasesRepository.save(
+      purchase,
+    );
+  }
+
+  async completePurchase(
+    tenantId: string,
+    purchaseId: string,
+  ) {
+
+    const purchase =
+      await this.billingPurchasesRepository.findOne({
+        where: {
+          id: purchaseId,
+          tenantId,
+        },
+      });
+
+    if (!purchase) {
+      return null;
+    }
+
+    purchase.status =
+      BillingPurchaseStatus.COMPLETED;
+
+    return this.billingPurchasesRepository.save(
+      purchase,
+    );
+  }
+
+
   async findPurchases(
     tenantId: string,
   ) {
