@@ -17,6 +17,10 @@ import {
 } from '../users/users.module.js';
 
 import {
+  EmailVerificationsModule,
+} from '../email-verifications/email-verifications.module.js';
+
+import {
   RegistrationService,
 } from './registration.service.js';
 
@@ -32,6 +36,7 @@ import {
     ]),
 
     UsersModule,
+    EmailVerificationsModule,
   ],
 
   controllers: [

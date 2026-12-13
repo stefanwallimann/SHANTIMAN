@@ -31,6 +31,10 @@ import {
   UsersService,
 } from '../users/users.service.js';
 
+import {
+  EmailVerificationsService,
+} from '../email-verifications/email-verifications.service.js';
+
 @Injectable()
 export class RegistrationService {
 
@@ -50,6 +54,9 @@ export class RegistrationService {
 
     private readonly usersService:
       UsersService,
+
+    private readonly emailVerificationsService:
+      EmailVerificationsService,
   ) {}
 
   async createRequest(
@@ -255,6 +262,13 @@ export class RegistrationService {
       userId: user.id,
     });
 
+    const verification =
+      await this
+        .emailVerificationsService
+        .createVerification(
+          user.id,
+        );
+
     await this.markCompleted(
       request.id,
     );
@@ -262,6 +276,8 @@ export class RegistrationService {
     return {
       success: true,
       userId: user.id,
+      verificationToken:
+        verification.token,
     };
   }
 }

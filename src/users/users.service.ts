@@ -41,7 +41,7 @@ export class UsersService {
       passwordHash,
 
       // MVP 045B
-      emailVerified: true,
+      emailVerified: false,
     });
 
     const savedUser =
