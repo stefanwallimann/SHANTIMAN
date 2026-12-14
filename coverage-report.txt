@@ -1,0 +1,131 @@
+
+> shantiman-backend@0.0.1 test:coverage
+> vitest run --coverage
+
+
+[1m[30m[46m RUN [49m[39m[22m [36mv4.1.12 [39m[90m/app[39m
+      [2mCoverage enabled with [22m[33mv8[39m
+
+ [32m✓[39m src/app.controller.spec.ts [2m([22m[2m1 test[22m[2m)[22m[32m 38[2mms[22m[39m
+ [32m✓[39m src/audit/audit.service.spec.ts [2m([22m[2m1 test[22m[2m)[22m[32m 50[2mms[22m[39m
+ [32m✓[39m src/auth/auth.service.spec.ts [2m([22m[2m1 test[22m[2m)[22m[32m 52[2mms[22m[39m
+ [32m✓[39m src/email-verifications/email-verifications.service.spec.ts [2m([22m[2m1 test[22m[2m)[22m[32m 57[2mms[22m[39m
+ [32m✓[39m src/password-resets/password-resets.service.spec.ts [2m([22m[2m1 test[22m[2m)[22m[32m 49[2mms[22m[39m
+ [32m✓[39m src/users/users.service.spec.ts [2m([22m[2m1 test[22m[2m)[22m[32m 61[2mms[22m[39m
+ [32m✓[39m src/registration/registration.service.spec.ts [2m([22m[2m5 tests[22m[2m)[22m[32m 51[2mms[22m[39m
+ [32m✓[39m src/attendances/attendances.service.spec.ts [2m([22m[2m5 tests[22m[2m)[22m[32m 8[2mms[22m[39m
+ [32m✓[39m src/email-verifications/email-verifications.controller.spec.ts [2m([22m[2m1 test[22m[2m)[22m[32m 55[2mms[22m[39m
+ [32m✓[39m src/gdpr/gdpr.service.spec.ts [2m([22m[2m1 test[22m[2m)[22m[32m 63[2mms[22m[39m
+ [32m✓[39m src/gdpr/gdpr.controller.spec.ts [2m([22m[2m1 test[22m[2m)[22m[32m 70[2mms[22m[39m
+ [32m✓[39m src/billing/billing-fulfillment.service.spec.ts [2m([22m[2m1 test[22m[2m)[22m[32m 65[2mms[22m[39m
+ [32m✓[39m src/auth/auth.controller.spec.ts [2m([22m[2m1 test[22m[2m)[22m[32m 63[2mms[22m[39m
+ [32m✓[39m src/users/users.controller.spec.ts [2m([22m[2m1 test[22m[2m)[22m[32m 55[2mms[22m[39m
+ [32m✓[39m src/billing/billing.controller.spec.ts [2m([22m[2m1 test[22m[2m)[22m[32m 50[2mms[22m[39m
+ [32m✓[39m src/billing/billing.service.spec.ts [2m([22m[2m4 tests[22m[2m)[22m[32m 4[2mms[22m[39m
+ [32m✓[39m src/memberships/memberships.service.spec.ts [2m([22m[2m6 tests[22m[2m)[22m[32m 4[2mms[22m[39m
+ [32m✓[39m src/billing/membership-fulfillment.service.spec.ts [2m([22m[2m3 tests[22m[2m)[22m[32m 4[2mms[22m[39m
+
+[2m Test Files [22m [1m[32m18 passed[39m[22m[90m (18)[39m
+[2m      Tests [22m [1m[32m36 passed[39m[22m[90m (36)[39m
+[2m   Start at [22m 16:17:19
+[2m   Duration [22m 843ms[2m (transform 988ms, setup 0ms, import 5.87s, tests 798ms, environment 1ms)[22m
+
+[34m % [39m[2mCoverage report from [22m[33mv8[39m
+-------------------|---------|----------|---------|---------|-------------------
+File               | % Stmts | % Branch | % Funcs | % Lines | Uncovered Line #s 
+-------------------|---------|----------|---------|---------|-------------------
+All files          |   53.22 |    32.55 |   31.06 |   53.22 |                   
+ src               |     100 |       50 |     100 |     100 |                   
+  ...controller.ts |     100 |       50 |     100 |     100 | 4                 
+  app.service.ts   |     100 |      100 |     100 |     100 |                   
+ src/attendances   |   32.65 |    33.33 |   10.52 |   32.65 |                   
+  ...es.service.ts |   32.65 |    33.33 |   10.52 |   32.65 | ...41-354,410-932 
+ ...ances/entities |     100 |       50 |     100 |     100 |                   
+  ...nce.entity.ts |     100 |       50 |     100 |     100 | 52-69             
+ ...endances/enums |     100 |      100 |     100 |     100 |                   
+  ...tatus.enum.ts |     100 |      100 |     100 |     100 |                   
+ src/audit         |   66.66 |      100 |      50 |   66.66 |                   
+  audit.service.ts |   66.66 |      100 |      50 |   66.66 | 50                
+ ...audit/entities |     100 |       50 |     100 |     100 |                   
+  ...log.entity.ts |     100 |       50 |     100 |     100 | 54-64             
+ src/auth          |   29.16 |       10 |   22.22 |   29.16 |                   
+  ...controller.ts |      50 |       50 |      25 |      50 | 28-47             
+  auth.service.ts  |   22.22 |        0 |      20 |   22.22 | 37-98             
+ ...uth/decorators |   77.77 |      100 |   66.66 |   77.77 |                   
+  ....decorator.ts |     100 |      100 |     100 |     100 |                   
+  ....decorator.ts |     100 |      100 |     100 |     100 |                   
+  ....decorator.ts |   33.33 |      100 |       0 |   33.33 | 13-15             
+ src/auth/dto      |     100 |      100 |     100 |     100 |                   
+  login.dto.ts     |     100 |      100 |     100 |     100 |                   
+ src/auth/guards   |   36.36 |       25 |   33.33 |   36.36 |                   
+  ...auth.guard.ts |     100 |      100 |     100 |     100 |                   
+  ...ions.guard.ts |      30 |       25 |   33.33 |      30 | 25-43             
+  roles.guard.ts   |      30 |       25 |   33.33 |      30 | 23-41             
+ src/billing       |    30.3 |       22 |   17.64 |    30.3 |                   
+  ...nt.service.ts |   21.42 |       10 |   33.33 |   21.42 | 25-72             
+  ...controller.ts |   14.28 |      100 |    7.69 |   14.28 | 59-239            
+  ...ng.service.ts |   22.58 |    16.66 |   13.33 |   22.58 | ...02-289,351-476 
+  ...nt.service.ts |      50 |     37.5 |   66.66 |      50 | 79-91,117,150-246 
+ src/billing/dto   |     100 |      100 |     100 |     100 |                   
+  ...roduct.dto.ts |       0 |        0 |       0 |       0 |                   
+  ...rchase.dto.ts |     100 |      100 |     100 |     100 |                   
+  ...roduct.dto.ts |       0 |        0 |       0 |       0 |                   
+ ...lling/entities |     100 |       50 |     100 |     100 |                   
+  ...-type.enum.ts |     100 |      100 |     100 |     100 |                   
+  ...uct.entity.ts |     100 |       50 |     100 |     100 | 64-70             
+  ...tatus.enum.ts |     100 |      100 |     100 |     100 |                   
+  ...ase.entity.ts |     100 |       50 |     100 |     100 | 60-104            
+  ...tatus.enum.ts |     100 |      100 |     100 |     100 |                   
+  ...tatus.enum.ts |     100 |      100 |     100 |     100 |                   
+ ...kings/entities |     100 |       50 |     100 |     100 |                   
+  ...ing.entity.ts |     100 |       50 |     100 |     100 | 41-65             
+ ...sions/entities |     100 |       50 |     100 |     100 |                   
+  ...ion.entity.ts |     100 |       50 |     100 |     100 | 41-75             
+ ...urses/entities |     100 |       50 |     100 |     100 |                   
+  course.entity.ts |     100 |       50 |     100 |     100 | 66-71             
+ ...-verifications |   23.33 |     12.5 |   33.33 |   23.33 |                   
+  ...controller.ts |      75 |       50 |      50 |      75 | 27                
+  ...ns.service.ts |   15.38 |        0 |      25 |   15.38 | 55-169            
+ ...tions/entities |     100 |       50 |     100 |     100 |                   
+  ...ion.entity.ts |     100 |       50 |     100 |     100 | 38-48             
+ src/gdpr          |   40.74 |        0 |   33.33 |   40.74 |                   
+  ...controller.ts |      50 |      100 |   33.33 |      50 | 34-46             
+  gdpr.service.ts  |   39.13 |        0 |   33.33 |   39.13 | 99-192            
+ src/memberships   |   36.95 |       10 |      40 |   36.95 |                   
+  ...ps.service.ts |   36.95 |       10 |      40 |   36.95 | ...11,231,274-361 
+ ...ships/entities |     100 |       50 |     100 |     100 |                   
+  ...uct.entity.ts |     100 |       50 |     100 |     100 | 75-80             
+  ...ion.entity.ts |     100 |       50 |     100 |     100 | 45                
+  ...hip.entity.ts |     100 |       50 |     100 |     100 | 38-61             
+ ...berships/enums |     100 |      100 |     100 |     100 |                   
+  ...-type.enum.ts |     100 |      100 |     100 |     100 |                   
+  ...tatus.enum.ts |     100 |      100 |     100 |     100 |                   
+ ...tions/entities |     100 |       50 |     100 |     100 |                   
+  ...ion.entity.ts |     100 |       50 |     100 |     100 | 50-81             
+ ...ications/enums |     100 |      100 |     100 |     100 |                   
+  ...tatus.enum.ts |     100 |      100 |     100 |     100 |                   
+  ...-type.enum.ts |     100 |      100 |     100 |     100 |                   
+ ...assword-resets |   13.33 |        0 |      25 |   13.33 |                   
+  ...ts.service.ts |   13.33 |        0 |      25 |   13.33 | 55-184            
+ ...esets/entities |     100 |       50 |     100 |     100 |                   
+  ...set.entity.ts |     100 |       50 |     100 |     100 | 39-49             
+ ...sions/entities |     100 |      100 |     100 |     100 |                   
+  ...ion.entity.ts |     100 |      100 |     100 |     100 |                   
+ src/registration  |      28 |    33.33 |   33.33 |      28 |                   
+  ...on.service.ts |      28 |    33.33 |   33.33 |      28 | 75-164,211-305    
+ ...ation/entities |     100 |       50 |     100 |     100 |                   
+  ...est.entity.ts |     100 |       50 |     100 |     100 | 47-82             
+ ...stration/enums |     100 |      100 |     100 |     100 |                   
+  ...tatus.enum.ts |     100 |      100 |     100 |     100 |                   
+ ...roles/entities |   83.33 |      100 |       0 |   83.33 |                   
+  role.entity.ts   |   83.33 |      100 |       0 |   83.33 | 25                
+ ...nants/entities |     100 |      100 |     100 |     100 |                   
+  ...ser.entity.ts |     100 |      100 |     100 |     100 |                   
+ src/users         |   13.88 |       10 |   16.66 |   13.88 |                   
+  ...controller.ts |      60 |       50 |   33.33 |      60 | 34-41             
+  users.service.ts |    6.45 |        0 |   11.11 |    6.45 | 18-166            
+ src/users/dto     |     100 |      100 |     100 |     100 |                   
+  ...e-user.dto.ts |     100 |      100 |     100 |     100 |                   
+ ...users/entities |   93.33 |       50 |       0 |   93.33 |                   
+  user.entity.ts   |   93.33 |       50 |       0 |   93.33 | 59                
+-------------------|---------|----------|---------|---------|-------------------

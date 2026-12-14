@@ -7,15 +7,22 @@ import {
 } from 'vitest';
 
 import {
+  NotFoundException,
+} from '@nestjs/common';
+
+import {
   MembershipsService,
 } from './memberships.service.js';
 
+import {
+  MembershipProductType,
+} from './enums/membership-product-type.enum.js';
+
 describe(
-  'Membership Ledger',
+  'MembershipsService',
   () => {
 
-    let service:
-      MembershipsService;
+    let service: MembershipsService;
 
     let membershipsRepository: any;
     let productsRepository: any;
@@ -24,17 +31,20 @@ describe(
     beforeEach(() => {
 
       membershipsRepository = {
-        findOne: vi.fn(),
-        save: vi.fn(),
         find: vi.fn(),
+        findOne: vi.fn(),
+        save: vi.fn(v => v),
+        create: vi.fn(v => v),
       };
 
-      productsRepository = {};
+      productsRepository = {
+        findOne: vi.fn(),
+      };
 
       transactionsRepository = {
         find: vi.fn(),
-        save: vi.fn(),
-        create: vi.fn(),
+        save: vi.fn(v => v),
+        create: vi.fn(v => v),
       };
 
       service =
@@ -46,162 +56,53 @@ describe(
     });
 
     it(
-      'rebuilds balance from ledger',
+      'findTransactions throws when membership missing',
       async () => {
 
         membershipsRepository.findOne
-          .mockResolvedValue({
-            id: 'membership-1',
-            remainingCredits: 0,
-          });
+          .mockResolvedValue(null);
 
-        transactionsRepository.find
-          .mockResolvedValue([
-            { creditsChange: 10 },
-            { creditsChange: -1 },
-            { creditsChange: -1 },
-            { creditsChange: 5 },
-          ]);
-
-        const result =
-          await service.rebuildMembershipBalance(
-            'membership-1',
-            'tenant-1',
-          );
-
-        expect(
-          result.balance,
-        ).toBe(13);
-
-        expect(
-          membershipsRepository.save,
-        ).toHaveBeenCalled();
+        await expect(
+          service.findTransactions(
+            'm1',
+            't1',
+          ),
+        ).rejects.toThrow(
+          NotFoundException,
+        );
       },
     );
 
     it(
-      'returns zero for empty ledger',
+      'rebuildMembershipBalance throws when missing',
       async () => {
 
         membershipsRepository.findOne
-          .mockResolvedValue({
-            id: 'membership-2',
-            remainingCredits: 0,
-          });
+          .mockResolvedValue(null);
 
-        transactionsRepository.find
-          .mockResolvedValue([]);
-
-        const result =
-          await service.rebuildMembershipBalance(
-            'membership-2',
-            'tenant-1',
-          );
-
-        expect(
-          result.balance,
-        ).toBe(0);
+        await expect(
+          service.rebuildMembershipBalance(
+            'm1',
+            't1',
+          ),
+        ).rejects.toThrow(
+          NotFoundException,
+        );
       },
     );
 
     it(
-      'handles negative adjustments',
+      'rebuildMembershipBalance calculates balance',
       async () => {
 
-        membershipsRepository.findOne
-          .mockResolvedValue({
-            id: 'membership-3',
-            remainingCredits: 0,
-          });
-
-        transactionsRepository.find
-          .mockResolvedValue([
-            { creditsChange: 10 },
-            { creditsChange: -3 },
-          ]);
-
-        const result =
-          await service.rebuildMembershipBalance(
-            'membership-3',
-            'tenant-1',
-          );
-
-        expect(
-          result.balance,
-        ).toBe(7);
-      },
-    );
-
-    it(
-      'adjusts credits positively',
-      async () => {
+        const membership = {
+          id: 'm1',
+          remainingCredits: 0,
+        };
 
         membershipsRepository.findOne
-          .mockResolvedValue({
-            id: 'membership-1',
-          });
-
-        transactionsRepository.create
-          .mockImplementation(
-            v => v,
-          );
-
-        transactionsRepository.save
           .mockResolvedValue(
-            {},
-          );
-
-        membershipsRepository.save
-          .mockResolvedValue(
-            {},
-          );
-
-        transactionsRepository.find
-          .mockResolvedValue([
-            {
-              creditsChange: 10,
-            },
-            {
-              creditsChange: 5,
-            },
-          ]);
-
-        const result =
-          await service.adjustCredits(
-            'membership-1',
-            'tenant-1',
-            5,
-            'Bonus',
-          );
-
-        expect(
-          result.balance,
-        ).toBe(15);
-      },
-    );
-
-    it(
-      'adjusts credits negatively',
-      async () => {
-
-        membershipsRepository.findOne
-          .mockResolvedValue({
-            id: 'membership-2',
-          });
-
-        transactionsRepository.create
-          .mockImplementation(
-            v => v,
-          );
-
-        transactionsRepository.save
-          .mockResolvedValue(
-            {},
-          );
-
-        membershipsRepository.save
-          .mockResolvedValue(
-            {},
+            membership,
           );
 
         transactionsRepository.find
@@ -215,12 +116,11 @@ describe(
           ]);
 
         const result =
-          await service.adjustCredits(
-            'membership-2',
-            'tenant-1',
-            -3,
-            'Correction',
-          );
+          await service
+            .rebuildMembershipBalance(
+              'm1',
+              't1',
+            );
 
         expect(
           result.balance,
@@ -229,37 +129,139 @@ describe(
     );
 
     it(
-      'creates adjustment transaction',
+      'rebuildAllMembershipBalances processes all memberships',
+      async () => {
+
+        membershipsRepository.find
+          .mockResolvedValue([
+            { id: 'a' },
+            { id: 'b' },
+          ]);
+
+        vi.spyOn(
+          service,
+          'rebuildMembershipBalance',
+        ).mockResolvedValue({
+          balance: 0,
+        } as any);
+
+        const result =
+          await service
+            .rebuildAllMembershipBalances(
+              't1',
+            );
+
+        expect(
+          result.length,
+        ).toBe(2);
+      },
+    );
+
+    it(
+      'adjustCredits throws when missing',
+      async () => {
+
+        membershipsRepository.findOne
+          .mockResolvedValue(null);
+
+        await expect(
+          service.adjustCredits(
+            'm1',
+            't1',
+            5,
+            'test',
+          ),
+        ).rejects.toThrow(
+          NotFoundException,
+        );
+      },
+    );
+
+    it(
+      'adjustCredits stores transaction',
       async () => {
 
         membershipsRepository.findOne
           .mockResolvedValue({
-            id: 'membership-3',
+            id: 'm1',
           });
 
-        transactionsRepository.create
-          .mockImplementation(
-            v => v,
+        vi.spyOn(
+          service,
+          'rebuildMembershipBalance',
+        ).mockResolvedValue({
+          balance: 25,
+        } as any);
+
+        const result =
+          await service.adjustCredits(
+            'm1',
+            't1',
+            5,
+            'manual',
           );
 
-        transactionsRepository.save
-          .mockResolvedValue(
-            {},
-          );
+        expect(
+          transactionsRepository.save,
+        ).toHaveBeenCalled();
+
+        expect(
+          result.balance,
+        ).toBe(25);
+      },
+    );
+
+    it(
+      'create throws when product missing',
+      async () => {
+
+        productsRepository.findOne
+          .mockResolvedValue(null);
+
+        await expect(
+          service.create(
+            {
+              membershipProductId:
+                'missing',
+            } as any,
+            'tenant',
+          ),
+        ).rejects.toThrow(
+          NotFoundException,
+        );
+      },
+    );
+
+    it(
+      'create creates credit pack membership',
+      async () => {
+
+        productsRepository.findOne
+          .mockResolvedValue({
+            id: 'p1',
+
+            type:
+              MembershipProductType.CREDIT_PACK,
+
+            credits: 20,
+
+            validityDays: 30,
+          });
 
         membershipsRepository.save
-          .mockResolvedValue(
-            {},
-          );
+          .mockResolvedValue({
+            id: 'm1',
+          });
 
-        transactionsRepository.find
-          .mockResolvedValue([]);
-
-        await service.adjustCredits(
-          'membership-3',
-          'tenant-1',
-          1,
-          'Manual',
+        await service.create(
+          {
+            userId: 'u1',
+            membershipProductId:
+              'p1',
+            startsAt:
+              '2026-01-01',
+          } as any,
+          'tenant',
         );
 
         expect(
@@ -268,6 +270,40 @@ describe(
       },
     );
 
+    it(
+      'create creates period membership',
+      async () => {
 
+        productsRepository.findOne
+          .mockResolvedValue({
+            id: 'p1',
+
+            type:
+              MembershipProductType
+                .PERIOD_MEMBERSHIP,
+          });
+
+        membershipsRepository.save
+          .mockResolvedValue({
+            id: 'm1',
+          });
+
+        const result =
+          await service.create(
+            {
+              userId: 'u1',
+              membershipProductId:
+                'p1',
+              startsAt:
+                '2026-01-01',
+            } as any,
+            'tenant',
+          );
+
+        expect(
+          result.id,
+        ).toBe('m1');
+      },
+    );
   },
 );

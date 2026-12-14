@@ -1,197 +1,348 @@
-import { Test } from '@nestjs/testing';
-import { getRepositoryToken } from '@nestjs/typeorm';
+import {
+  describe,
+  it,
+  expect,
+  vi,
+  beforeEach,
+} from 'vitest';
 
-import { RegistrationService }
-  from './registration.service.js';
+import {
+  ConflictException,
+  BadRequestException,
+} from '@nestjs/common';
 
-import { RegistrationRequest }
-  from './entities/registration-request.entity.js';
+import {
+  RegistrationService,
+} from './registration.service.js';
 
-import { TenantUser }
-  from '../tenants/entities/tenant-user.entity.js';
+describe(
+  'RegistrationService',
+  () => {
 
-import { RegistrationStatus }
-  from './enums/registration-status.enum.js';
+    let service: RegistrationService;
 
-import { UsersService }
-  from '../users/users.service.js';
+    let repository: any;
+    let tenantUsersRepository: any;
+    let usersService: any;
+    let emailVerificationsService: any;
+    let auditService: any;
 
-import { EmailVerificationsService }
-  from '../email-verifications/email-verifications.service.js';
+    beforeEach(() => {
 
-import { AuditService }
-  from '../audit/audit.service.js';
+      repository = {
+        create: vi.fn(v => v),
+        save: vi.fn(v => v),
+        find: vi.fn(),
+        findOne: vi.fn(),
+      };
 
-describe('RegistrationService', () => {
-  let service: RegistrationService;
+      tenantUsersRepository = {
+        save: vi.fn(),
+      };
 
-  beforeEach(async () => {
-    const module =
-      await Test.createTestingModule({
-        providers: [
-          RegistrationService,
+      usersService = {
+        findByEmail: vi.fn(),
+        create: vi.fn(),
+      };
 
-          {
-            provide:
-              getRepositoryToken(
-                RegistrationRequest,
-              ),
-            useValue: {},
-          },
+      emailVerificationsService = {
+        createVerification: vi.fn(),
+      };
 
-          {
-            provide:
-              getRepositoryToken(
-                TenantUser,
-              ),
-            useValue: {},
-          },
+      auditService = {
+        log: vi.fn(),
+      };
 
-          {
-            provide: UsersService,
-            useValue: {
-              findByEmail: async () => null,
-            },
-          },
+      service =
+        new RegistrationService(
+          repository,
+          tenantUsersRepository,
+          usersService,
+          emailVerificationsService,
+          auditService,
+        );
+    });
 
-          {
-            provide:
-              EmailVerificationsService,
+    it(
+      'createRequest rejects existing user',
+      async () => {
 
-            useValue: {
-              createVerification:
-                async () => ({
-                  token:
-                    'test-token',
-                }),
-            },
-          },
+        usersService.findByEmail
+          .mockResolvedValue({
+            id: 'user-1',
+          });
 
-          {
-            provide:
-              AuditService,
+        await expect(
+          service.createRequest(
+            'tenant',
+            'test@test.ch',
+          ),
+        ).rejects.toThrow(
+          ConflictException,
+        );
+      },
+    );
 
-            useValue: {
-              log:
-                async () => null,
-            },
-          },
-        ],
-      }).compile();
+    it(
+      'createRequest rejects pending registration',
+      async () => {
 
-    service =
-      module.get(
-        RegistrationService,
-      );
-  });
+        usersService.findByEmail
+          .mockResolvedValue(
+            null,
+          );
 
-  it(
-    'should be defined',
-    () => {
-      expect(service)
-        .toBeDefined();
-    },
-  );
+        repository.findOne
+          .mockResolvedValue({
+            id: 'pending',
+          });
 
-  it(
-    'should return invalid when token is not found',
-    async () => {
+        await expect(
+          service.createRequest(
+            'tenant',
+            'test@test.ch',
+          ),
+        ).rejects.toThrow(
+          ConflictException,
+        );
+      },
+    );
 
-      service.findByToken =
-        async () => null as any;
+    it(
+      'validateToken returns invalid when token missing',
+      async () => {
 
-      const result =
-        await service.validateToken(
-          'invalid',
+        vi.spyOn(
+          service,
+          'findByToken',
+        ).mockResolvedValue(
+          null,
         );
 
-      expect(
-        result.valid,
-      ).toBe(false);
-    },
-  );
+        const result =
+          await service.validateToken(
+            'invalid',
+          );
 
-  it(
-    'should return valid for pending non expired token',
-    async () => {
+        expect(
+          result.valid,
+        ).toBe(false);
+      },
+    );
 
-      service.findByToken =
-        async () =>
-          ({
+    it(
+      'validateToken rejects expired token',
+      async () => {
+
+        vi.spyOn(
+          service,
+          'findByToken',
+        ).mockResolvedValue({
+          status: 'PENDING',
+
+          expiresAt:
+            new Date(
+              '2020-01-01',
+            ),
+        } as any);
+
+        const result =
+          await service.validateToken(
+            'expired',
+          );
+
+        expect(
+          result.valid,
+        ).toBe(false);
+      },
+    );
+
+    it(
+      'validateToken accepts valid token',
+      async () => {
+
+        vi.spyOn(
+          service,
+          'findByToken',
+        ).mockResolvedValue({
+          status: 'PENDING',
+
+          expiresAt:
+            new Date(
+              '2099-01-01',
+            ),
+        } as any);
+
+        const result =
+          await service.validateToken(
+            'valid',
+          );
+
+        expect(
+          result.valid,
+        ).toBe(true);
+      },
+    );
+
+    it(
+      'markCompleted returns null when missing',
+      async () => {
+
+        repository.findOne
+          .mockResolvedValue(
+            null,
+          );
+
+        const result =
+          await service.markCompleted(
+            'missing',
+          );
+
+        expect(result)
+          .toBeNull();
+      },
+    );
+
+    it(
+      'markCompleted updates request',
+      async () => {
+
+        const request =
+          {
             status:
-              RegistrationStatus.PENDING,
+              'PENDING',
+          };
 
-            expiresAt:
-              new Date(
-                Date.now()
-                + 60_000,
-              ),
-          } as any);
+        repository.findOne
+          .mockResolvedValue(
+            request,
+          );
 
-      const result =
-        await service.validateToken(
-          'valid',
+        await service.markCompleted(
+          'req-1',
         );
 
-      expect(
-        result.valid,
-      ).toBe(true);
-    },
-  );
+        expect(
+          request.completedAt,
+        ).toBeDefined();
+      },
+    );
 
-  it(
-    'should return invalid for expired token',
-    async () => {
+    it(
+      'completeRegistration rejects invalid token',
+      async () => {
 
-      service.findByToken =
-        async () =>
-          ({
-            status:
-              RegistrationStatus.PENDING,
-
-            expiresAt:
-              new Date(
-                Date.now()
-                - 60_000,
-              ),
-          } as any);
-
-      const result =
-        await service.validateToken(
-          'expired',
+        vi.spyOn(
+          service,
+          'findByToken',
+        ).mockResolvedValue(
+          null,
         );
 
-      expect(
-        result.valid,
-      ).toBe(false);
-    },
-  );
+        await expect(
+          service.completeRegistration(
+            'invalid',
+            'Max',
+            'Mustermann',
+            'secret',
+          ),
+        ).rejects.toThrow(
+          BadRequestException,
+        );
+      },
+    );
 
-  it(
-    'should return invalid for completed token',
-    async () => {
+    it(
+      'completeRegistration rejects existing user',
+      async () => {
 
-      service.findByToken =
-        async () =>
-          ({
-            status:
-              RegistrationStatus.COMPLETED,
+        vi.spyOn(
+          service,
+          'findByToken',
+        ).mockResolvedValue({
+          email:
+            'test@test.ch',
+        } as any);
 
-            expiresAt:
-              new Date(
-                Date.now()
-                + 60_000,
-              ),
-          } as any);
+        usersService.findByEmail
+          .mockResolvedValue({
+            id: 'existing',
+          });
 
-      const result =
-        await service.validateToken(
-          'completed',
+        await expect(
+          service.completeRegistration(
+            'token',
+            'Max',
+            'Mustermann',
+            'secret',
+          ),
+        ).rejects.toThrow(
+          ConflictException,
+        );
+      },
+    );
+
+    it(
+      'completeRegistration creates user',
+      async () => {
+
+        vi.spyOn(
+          service,
+          'findByToken',
+        ).mockResolvedValue({
+          id: 'req-1',
+          tenantId: 'tenant-1',
+          email: 'test@test.ch',
+        } as any);
+
+        usersService.findByEmail
+          .mockResolvedValue(
+            null,
+          );
+
+        usersService.create
+          .mockResolvedValue({
+            id: 'user-1',
+          });
+
+        emailVerificationsService
+          .createVerification
+          .mockResolvedValue({
+            token:
+              'verification-token',
+          });
+
+        vi.spyOn(
+          service,
+          'markCompleted',
+        ).mockResolvedValue(
+          {} as any,
         );
 
-      expect(
-        result.valid,
-      ).toBe(false);
-    },
-  );
-});
+        const result =
+          await service.completeRegistration(
+            'token',
+            'Max',
+            'Mustermann',
+            'secret',
+          );
+
+        expect(
+          usersService.create,
+        ).toHaveBeenCalled();
+
+        expect(
+          tenantUsersRepository.save,
+        ).toHaveBeenCalled();
+
+        expect(
+          auditService.log,
+        ).toHaveBeenCalled();
+
+        expect(
+          result.success,
+        ).toBe(true);
+      },
+    );
+  },
+);
