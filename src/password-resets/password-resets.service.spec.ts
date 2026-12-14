@@ -1,83 +1,219 @@
 import {
-  Test,
-} from '@nestjs/testing';
+  describe,
+  it,
+  expect,
+  vi,
+  beforeEach,
+} from 'vitest';
 
 import {
-  getRepositoryToken,
-} from '@nestjs/typeorm';
+  BadRequestException,
+} from '@nestjs/common';
 
 import {
   PasswordResetsService,
 } from './password-resets.service.js';
 
-import {
-  PasswordReset,
-} from './entities/password-reset.entity.js';
-
-import {
-  UsersService,
-} from '../users/users.service.js';
-
-import {
-  AuditService,
-} from '../audit/audit.service.js';
-
 describe(
   'PasswordResetsService',
   () => {
 
-    let service:
-      PasswordResetsService;
+    let service: PasswordResetsService;
 
-    beforeEach(
+    let repository: any;
+    let usersService: any;
+    let auditService: any;
+
+    beforeEach(() => {
+
+      repository = {
+        create: vi.fn(v => v),
+        save: vi.fn(v => v),
+        find: vi.fn(),
+      };
+
+      usersService = {
+        findByEmail: vi.fn(),
+        updatePassword: vi.fn(),
+      };
+
+      auditService = {
+        log: vi.fn(),
+      };
+
+      service =
+        new PasswordResetsService(
+          repository,
+          usersService,
+          auditService,
+        );
+    });
+
+    it(
+      'createReset returns null when user missing',
       async () => {
 
-        const module =
-          await Test.createTestingModule({
-            providers: [
-              PasswordResetsService,
-              {
-                provide:
-                  getRepositoryToken(
-                    PasswordReset,
-                  ),
-                useValue: {},
-              },
-
-              {
-                provide:
-                  UsersService,
-                useValue: {
-                  updatePassword:
-                    async () => null,
-                },
-              },
-
-              {
-                provide:
-                  AuditService,
-
-                useValue: {
-                  log:
-                    async () => null,
-                },
-              },
-            ],
-          }).compile();
-
-        service =
-          module.get(
-            PasswordResetsService,
+        usersService.findByEmail
+          .mockResolvedValue(
+            null,
           );
+
+        const result =
+          await service.createReset(
+            'missing@test.ch',
+          );
+
+        expect(result)
+          .toBeNull();
       },
     );
 
     it(
-      'should be defined',
-      () => {
+      'createReset creates token',
+      async () => {
 
-        expect(service)
-          .toBeDefined();
+        usersService.findByEmail
+          .mockResolvedValue({
+            id: 'user-1',
+          });
+
+        repository.save
+          .mockImplementation(
+            v => v,
+          );
+
+        const result =
+          await service.createReset(
+            'test@test.ch',
+          );
+
+        expect(
+          result?.token,
+        ).toBeDefined();
+
+        expect(
+          repository.save,
+        ).toHaveBeenCalled();
+      },
+    );
+
+    it(
+      'findByToken returns null when no matches',
+      async () => {
+
+        repository.find
+          .mockResolvedValue([]);
+
+        const result =
+          await service.findByToken(
+            'missing',
+          );
+
+        expect(result)
+          .toBeNull();
+      },
+    );
+
+    it(
+      'resetPassword rejects invalid token',
+      async () => {
+
+        vi.spyOn(
+          service,
+          'findByToken',
+        ).mockResolvedValue(
+          null,
+        );
+
+        await expect(
+          service.resetPassword(
+            'invalid',
+            'secret',
+          ),
+        ).rejects.toThrow(
+          BadRequestException,
+        );
+      },
+    );
+
+    it(
+      'resetPassword rejects expired token',
+      async () => {
+
+        vi.spyOn(
+          service,
+          'findByToken',
+        ).mockResolvedValue({
+          userId: 'user-1',
+
+          expiresAt:
+            new Date(
+              '2020-01-01',
+            ),
+        } as any);
+
+        await expect(
+          service.resetPassword(
+            'expired',
+            'secret',
+          ),
+        ).rejects.toThrow(
+          'Reset token expired',
+        );
+      },
+    );
+
+    it(
+      'resetPassword updates password',
+      async () => {
+
+        const reset = {
+          userId: 'user-1',
+
+          expiresAt:
+            new Date(
+              '2099-01-01',
+            ),
+        };
+
+        vi.spyOn(
+          service,
+          'findByToken',
+        ).mockResolvedValue(
+          reset as any,
+        );
+
+        repository.save
+          .mockResolvedValue(
+            reset,
+          );
+
+        const result =
+          await service.resetPassword(
+            'valid-token',
+            'new-secret',
+          );
+
+        expect(
+          usersService
+            .updatePassword,
+        ).toHaveBeenCalledWith(
+          'user-1',
+          'new-secret',
+        );
+
+        expect(
+          auditService.log,
+        ).toHaveBeenCalled();
+
+        expect(
+          reset.usedAt,
+        ).toBeDefined();
+
+        expect(result)
+          .toEqual({
+            success: true,
+          });
       },
     );
   },
