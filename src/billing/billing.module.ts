@@ -23,6 +23,10 @@ import {
 } from '../memberships/entities/membership.entity.js';
 
 import {
+  MembershipTransaction,
+} from '../memberships/entities/membership-transaction.entity.js';
+
+import {
   BillingService,
 } from './billing.service.js';
 
@@ -45,6 +49,7 @@ import {
       BillingPurchase,
       MembershipProduct,
       Membership,
+      MembershipTransaction,
     ]),
   ],
 
