@@ -4,6 +4,7 @@ import {
   Get,
   Param,
   Post,
+  Req,
   UseGuards,
   ValidationPipe,
 } from '@nestjs/common';
@@ -52,6 +53,38 @@ export class MembershipsController {
     );
   }
 
+
+
+  @Get('me')
+  async findMyMemberships(
+    @Req() req: any,
+  ) {
+    return this.service.findByUser(
+      req.user.tenantId,
+      req.user.userId,
+    );
+  }
+
+  @Get('me/transactions')
+  async findMyTransactions(
+    @Req() req: any,
+  ) {
+
+    const memberships =
+      await this.service.findByUser(
+        req.user.tenantId,
+        req.user.userId,
+      );
+
+    if (!memberships.length) {
+      return [];
+    }
+
+    return this.service.findTransactions(
+      memberships[0].id,
+      req.user.tenantId,
+    );
+  }
 
   @Permissions('settings.manage')
   @Get(':id/transactions')

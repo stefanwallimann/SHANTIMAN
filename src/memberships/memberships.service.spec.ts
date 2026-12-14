@@ -270,6 +270,34 @@ describe(
       },
     );
 
+
+    it(
+      'findByUser returns memberships',
+      async () => {
+
+        membershipsRepository.find
+          .mockResolvedValue([
+            {
+              id: 'm1',
+            },
+          ]);
+
+        const result =
+          await service.findByUser(
+            'tenant-1',
+            'user-1',
+          );
+
+        expect(
+          membershipsRepository.find,
+        ).toHaveBeenCalled();
+
+        expect(
+          result.length,
+        ).toBe(1);
+      },
+    );
+
     it(
       'create creates period membership',
       async () => {
