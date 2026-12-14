@@ -1,85 +1,60 @@
 import {
-  Test,
-} from '@nestjs/testing';
-
-import {
-  getRepositoryToken,
-} from '@nestjs/typeorm';
+  describe,
+  it,
+  expect,
+  vi,
+  beforeEach,
+} from 'vitest';
 
 import {
   BillingService,
 } from './billing.service.js';
 
-import {
-  BillingFulfillmentService,
-} from './billing-fulfillment.service.js';
-
-import {
-  BillingProduct,
-} from './entities/billing-product.entity.js';
-
-import {
-  MembershipProduct,
-} from '../memberships/entities/membership-product.entity.js';
-
-import {
-  BillingPurchase,
-} from './entities/billing-purchase.entity.js';
-
 describe(
-  'BillingService',
+  'BillingService Orchestration',
   () => {
 
-    let service:
-      BillingService;
+    let service: BillingService;
 
-    beforeEach(
-      async () => {
+    let billingProductsRepository: any;
+    let membershipProductsRepository: any;
+    let billingPurchasesRepository: any;
+    let fulfillmentService: any;
 
-        const module =
-          await Test.createTestingModule({
-            providers: [
+    beforeEach(() => {
 
-              BillingService,
+      billingProductsRepository = {
+        findOne: vi.fn(),
+      };
 
-              {
-                provide:
-                  getRepositoryToken(
-                    BillingProduct,
-                  ),
-                useValue: {},
-              },
+      membershipProductsRepository = {};
 
-              {
-                provide:
-                  getRepositoryToken(
-                    MembershipProduct,
-                  ),
-                useValue: {},
-              },
+      billingPurchasesRepository = {
+        findOne: vi.fn(),
+      };
 
-              {
-                provide:
-                  getRepositoryToken(
-                    BillingPurchase,
-                  ),
-                useValue: {},
-              },
+      fulfillmentService = {
+        fulfillPurchase: vi.fn(),
+      };
 
-              {
-                provide:
-                  BillingFulfillmentService,
-                useValue: {},
-              },
-            ],
-          }).compile();
+      service =
+        new BillingService(
+          billingProductsRepository,
+          membershipProductsRepository,
+          billingPurchasesRepository,
+          fulfillmentService,
+        );
 
-        service =
-          module.get(
-            BillingService,
-          );
-      },
-    );
+      vi.spyOn(
+        service,
+        'completePurchase',
+      );
+
+      vi.spyOn(
+        service,
+        'activatePurchase',
+      );
+    });
 
     it(
       'should be defined',
@@ -87,6 +62,121 @@ describe(
 
         expect(service)
           .toBeDefined();
+      },
+    );
+
+    it(
+      'returns null when purchase does not exist',
+      async () => {
+
+        vi.mocked(
+          service.completePurchase,
+        ).mockResolvedValue(
+          null as any,
+        );
+
+        const result =
+          await service
+            .completeAndProcessPurchase(
+              'tenant-1',
+              'purchase-1',
+            );
+
+        expect(result)
+          .toBeNull();
+      },
+    );
+
+    it(
+      'throws when billing product is missing',
+      async () => {
+
+        vi.mocked(
+          service.completePurchase,
+        ).mockResolvedValue({
+          id: 'purchase-1',
+          billingProductId: 'product-1',
+        } as any);
+
+        vi.mocked(
+          service.activatePurchase,
+        ).mockResolvedValue(
+          {} as any,
+        );
+
+        billingProductsRepository.findOne
+          .mockResolvedValue(
+            null,
+          );
+
+        await expect(
+          service.completeAndProcessPurchase(
+            'tenant-1',
+            'purchase-1',
+          ),
+        ).rejects.toThrow(
+          'BillingProduct not found',
+        );
+      },
+    );
+
+    it(
+      'completes activates and fulfills purchase',
+      async () => {
+
+        const purchase = {
+          id: 'purchase-1',
+          billingProductId: 'product-1',
+        };
+
+        vi.mocked(
+          service.completePurchase,
+        ).mockResolvedValue(
+          purchase as any,
+        );
+
+        vi.mocked(
+          service.activatePurchase,
+        ).mockResolvedValue(
+          { activated: true } as any,
+        );
+
+        billingProductsRepository.findOne
+          .mockResolvedValue({
+            id: 'product-1',
+            type: 'MEMBERSHIP',
+          });
+
+        fulfillmentService
+          .fulfillPurchase
+          .mockResolvedValue({
+            fulfilled: true,
+          });
+
+        const result =
+          await service
+            .completeAndProcessPurchase(
+              'tenant-1',
+              'purchase-1',
+            );
+
+        expect(
+          service.completePurchase,
+        ).toHaveBeenCalled();
+
+        expect(
+          service.activatePurchase,
+        ).toHaveBeenCalled();
+
+        expect(
+          fulfillmentService.fulfillPurchase,
+        ).toHaveBeenCalled();
+
+        expect(
+          result?.fulfillment,
+        ).toEqual({
+          fulfilled: true,
+        });
       },
     );
   },
