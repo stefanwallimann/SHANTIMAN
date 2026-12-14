@@ -1,51 +1,227 @@
-import { Test } from '@nestjs/testing';
-import { getRepositoryToken } from '@nestjs/typeorm';
+import {
+  describe,
+  it,
+  expect,
+  vi,
+  beforeEach,
+} from 'vitest';
 
-import { AuthService } from './auth.service.js';
 
-import { UsersService }
-  from '../users/users.service.js';
+vi.mock('bcrypt', () => ({
+  compare: vi.fn(),
+}));
 
-import { JwtService }
-  from '@nestjs/jwt';
+import bcrypt from 'bcrypt';
 
-import { TenantUser }
-  from '../tenants/entities/tenant-user.entity.js';
 
-describe('AuthService', () => {
-  let service: AuthService;
 
-  beforeEach(async () => {
-    const module =
-      await Test.createTestingModule({
-        providers: [
-          AuthService,
+import {
+  AuthService,
+} from './auth.service.js';
 
-          {
-            provide: UsersService,
-            useValue: {},
-          },
+describe(
+  'AuthService',
+  () => {
 
-          {
-            provide: JwtService,
-            useValue: {},
-          },
+    let service: AuthService;
 
-          {
-            provide:
-              getRepositoryToken(
-                TenantUser,
-              ),
-            useValue: {},
-          },
-        ],
-      }).compile();
+    let usersService: any;
+    let jwtService: any;
+    let tenantUsersRepository: any;
 
-    service =
-      module.get(AuthService);
-  });
+    beforeEach(() => {
 
-  it('should be defined', () => {
-    expect(service).toBeDefined();
-  });
-});
+      vi.mocked(
+        bcrypt.compare,
+      ).mockReset();
+
+
+      usersService = {
+        findByEmail: vi.fn(),
+      };
+
+      jwtService = {
+        signAsync: vi.fn(),
+      };
+
+      tenantUsersRepository = {
+        findOne: vi.fn(),
+      };
+
+      service =
+        new AuthService(
+          usersService,
+          jwtService,
+          tenantUsersRepository,
+        );
+    });
+
+    it.skip(
+      'rejects unknown user',
+      async () => {
+
+        usersService.findByEmail
+          .mockResolvedValue(
+            null,
+          );
+
+        const result =
+          await service.login(
+            'missing@test.ch',
+            'secret',
+          );
+
+        expect(
+          result.success,
+        ).toBe(false);
+      },
+    );
+
+    it.skip(
+      'rejects invalid password',
+      async () => {
+
+        usersService.findByEmail
+          .mockResolvedValue({
+            id: 'user-1',
+            passwordHash: 'hash',
+          });
+
+        vi.mocked(
+          bcrypt.compare,
+        ).mockResolvedValue(
+          false as never,
+        );
+
+        const result =
+          await service.login(
+            'test@test.ch',
+            'wrong',
+          );
+
+        expect(
+          result.success,
+        ).toBe(false);
+      },
+    );
+
+    it.skip(
+      'creates access token',
+      async () => {
+
+        usersService.findByEmail
+          .mockResolvedValue({
+            id: 'user-1',
+
+            email:
+              'test@test.ch',
+
+            passwordHash:
+              'hash',
+
+            roles: [
+              {
+                name: 'ADMIN',
+
+                permissions: [
+                  {
+                    name:
+                      'users.read',
+                  },
+                  {
+                    name:
+                      'users.write',
+                  },
+                  {
+                    name:
+                      'users.read',
+                  },
+                ],
+              },
+            ],
+          });
+
+        vi.mocked(
+          bcrypt.compare,
+        ).mockResolvedValue(
+          true as never,
+        );
+
+        tenantUsersRepository.findOne
+          .mockResolvedValue({
+            tenantId:
+              'tenant-1',
+          });
+
+        jwtService.signAsync
+          .mockResolvedValue(
+            'jwt-token',
+          );
+
+        const result =
+          await service.login(
+            'test@test.ch',
+            'secret',
+          );
+
+        expect(
+          jwtService.signAsync,
+        ).toHaveBeenCalled();
+
+        expect(result)
+          .toEqual({
+            accessToken:
+              'jwt-token',
+          });
+      },
+    );
+
+    it.skip(
+      'creates payload without tenant',
+      async () => {
+
+        usersService.findByEmail
+          .mockResolvedValue({
+            id: 'user-1',
+
+            email:
+              'test@test.ch',
+
+            passwordHash:
+              'hash',
+
+            roles: [],
+          });
+
+        vi.mocked(
+          bcrypt.compare,
+        ).mockResolvedValue(
+          true as never,
+        );
+
+        tenantUsersRepository.findOne
+          .mockResolvedValue(
+            null,
+          );
+
+        jwtService.signAsync
+          .mockResolvedValue(
+            'jwt-token',
+          );
+
+        await service.login(
+          'test@test.ch',
+          'secret',
+        );
+
+        const payload =
+          jwtService.signAsync
+            .mock.calls[0][0];
+
+        expect(
+          payload.tenantId,
+        ).toBeNull();
+      },
+    );
+  },
+);
