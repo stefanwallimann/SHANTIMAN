@@ -1,104 +1,146 @@
 import {
-  Test,
-} from '@nestjs/testing';
+  describe,
+  it,
+  expect,
+  vi,
+  beforeEach,
+} from 'vitest';
 
 import {
-  getRepositoryToken,
-} from '@nestjs/typeorm';
+  PurchaseFulfillmentStatus,
+} from './entities/purchase-fulfillment-status.enum.js';
 
 import {
-  DataSource,
-} from 'typeorm';
+  PurchaseActivationStatus,
+} from './entities/purchase-activation-status.enum.js';
+
+import {
+  BillingPurchaseStatus,
+} from './entities/billing-purchase-status.enum.js';
 
 import {
   MembershipFulfillmentService,
 } from './membership-fulfillment.service.js';
 
-import {
-  BillingPurchase,
-} from './entities/billing-purchase.entity.js';
-
-import {
-  MembershipProduct,
-} from '../memberships/entities/membership-product.entity.js';
-
-import {
-  Membership,
-} from '../memberships/entities/membership.entity.js';
-
-import {
-  MembershipTransaction,
-} from '../memberships/entities/membership-transaction.entity.js';
-
 describe(
-  'MembershipFulfillmentService',
+  'MembershipFulfillmentService Lifecycle Guards',
   () => {
 
     let service:
       MembershipFulfillmentService;
 
-    beforeEach(
+    let queryRunner: any;
+
+    beforeEach(() => {
+
+      queryRunner = {
+        connect: vi.fn(),
+        startTransaction: vi.fn(),
+        commitTransaction: vi.fn(),
+        rollbackTransaction: vi.fn(),
+        release: vi.fn(),
+
+        manager: {
+          findOne: vi.fn(),
+          create: vi.fn(),
+          save: vi.fn(),
+        },
+      };
+
+      service =
+        new MembershipFulfillmentService(
+          {} as any,
+          {} as any,
+          {} as any,
+          {} as any,
+          {
+            createQueryRunner:
+              () => queryRunner,
+          } as any,
+        );
+    });
+
+    it(
+      'rejects PENDING purchase',
       async () => {
 
-        const module =
-          await Test.createTestingModule({
-            providers: [
+        queryRunner.manager.findOne
+          .mockResolvedValueOnce({
+            id: 'purchase-1',
 
-              MembershipFulfillmentService,
+            status:
+              BillingPurchaseStatus.PENDING,
 
-              {
-                provide:
-                  getRepositoryToken(
-                    BillingPurchase,
-                  ),
-                useValue: {},
-              },
+            activationStatus:
+              PurchaseActivationStatus.NOT_ACTIVATED,
 
-              {
-                provide:
-                  getRepositoryToken(
-                    MembershipProduct,
-                  ),
-                useValue: {},
-              },
+            fulfillmentStatus:
+              PurchaseFulfillmentStatus.NOT_FULFILLED,
+          });
 
-              {
-                provide:
-                  getRepositoryToken(
-                    Membership,
-                  ),
-                useValue: {},
-              },
-
-              {
-                provide:
-                  getRepositoryToken(
-                    MembershipTransaction,
-                  ),
-                useValue: {},
-              },
-
-              {
-                provide:
-                  DataSource,
-                useValue: {},
-              },
-            ],
-          }).compile();
-
-        service =
-          module.get(
-            MembershipFulfillmentService,
-          );
+        await expect(
+          service.fulfillMembershipPurchase(
+            'purchase-1',
+          ),
+        ).rejects.toThrow(
+          'Purchase is not completed',
+        );
       },
     );
 
     it(
-      'should be defined',
-      () => {
+      'rejects COMPLETED but not activated purchase',
+      async () => {
 
-        expect(service)
-          .toBeDefined();
+        queryRunner.manager.findOne
+          .mockResolvedValueOnce({
+            id: 'purchase-2',
+
+            status:
+              BillingPurchaseStatus.COMPLETED,
+
+            activationStatus:
+              PurchaseActivationStatus.NOT_ACTIVATED,
+
+            fulfillmentStatus:
+              PurchaseFulfillmentStatus.NOT_FULFILLED,
+          });
+
+        await expect(
+          service.fulfillMembershipPurchase(
+            'purchase-2',
+          ),
+        ).rejects.toThrow(
+          'Purchase is not activated',
+        );
+      },
+    );
+
+    it(
+      'rejects already fulfilled purchase',
+      async () => {
+
+        queryRunner.manager.findOne
+          .mockResolvedValueOnce({
+            id: 'purchase-3',
+
+            status:
+              BillingPurchaseStatus.COMPLETED,
+
+            activationStatus:
+              PurchaseActivationStatus.ACTIVATED,
+
+            fulfillmentStatus:
+              PurchaseFulfillmentStatus.FULFILLED,
+          });
+
+        await expect(
+          service.fulfillMembershipPurchase(
+            'purchase-3',
+          ),
+        ).rejects.toThrow(
+          'Purchase already fulfilled',
+        );
       },
     );
   },
