@@ -3,6 +3,7 @@ import {
   Controller,
   Get,
   Post,
+  Req,
   UseGuards,
 } from '@nestjs/common';
 
@@ -32,6 +33,19 @@ export class UsersController {
   @Get()
   async findAll() {
     return this.usersService.findAll();
+  }
+
+
+  @UseGuards(
+    JwtAuthGuard,
+  )
+  @Get('me')
+  async me(
+    @Req() req: any,
+  ) {
+    return this.usersService.findById(
+      req.user.userId,
+    );
   }
 
   @Post()

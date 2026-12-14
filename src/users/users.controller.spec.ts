@@ -1,4 +1,5 @@
 import { Test } from '@nestjs/testing';
+import { vi } from 'vitest';
 
 import { UsersController }
   from './users.controller.js';
@@ -9,7 +10,13 @@ import { UsersService }
 describe('UsersController', () => {
   let controller: UsersController;
 
+  let usersService: any;
+
   beforeEach(async () => {
+    usersService = {
+      findById: vi.fn(),
+    };
+
     const module =
       await Test.createTestingModule({
         controllers: [
@@ -19,7 +26,7 @@ describe('UsersController', () => {
         providers: [
           {
             provide: UsersService,
-            useValue: {},
+            useValue: usersService,
           },
         ],
       }).compile();
@@ -31,4 +38,33 @@ describe('UsersController', () => {
   it('should be defined', () => {
     expect(controller).toBeDefined();
   });
+
+  it(
+    'should return current user',
+    async () => {
+
+      usersService.findById
+        .mockResolvedValue({
+          id: 'user-1',
+          email: 'user@test.ch',
+        });
+
+      const result =
+        await controller.me({
+          user: {
+            userId: 'user-1',
+          },
+        });
+
+      expect(
+        usersService.findById,
+      ).toHaveBeenCalledWith(
+        'user-1',
+      );
+
+      expect(
+        result.id,
+      ).toBe('user-1');
+    },
+  );
 });
