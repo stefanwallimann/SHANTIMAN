@@ -1,36 +1,241 @@
-import { Test } from '@nestjs/testing';
-import { getRepositoryToken } from '@nestjs/typeorm';
+import {
+  describe,
+  it,
+  expect,
+  vi,
+  beforeEach,
+} from 'vitest';
 
-import { UsersService }
-  from './users.service.js';
+import {
+  UsersService,
+} from './users.service.js';
 
-import { User }
-  from './entities/user.entity.js';
+describe(
+  'UsersService',
+  () => {
 
-describe('UsersService', () => {
-  let service: UsersService;
+    let service: UsersService;
+    let repository: any;
 
-  beforeEach(async () => {
-    const module =
-      await Test.createTestingModule({
-        providers: [
-          UsersService,
+    beforeEach(() => {
 
+      repository = {
+        find: vi.fn(),
+        findOne: vi.fn(),
+        create: vi.fn(v => v),
+        save: vi.fn(v => v),
+      };
+
+      service =
+        new UsersService(
+          repository,
+        );
+    });
+
+    it(
+      'findAll removes password hashes',
+      async () => {
+
+        repository.find.mockResolvedValue([
           {
-            provide:
-              getRepositoryToken(
-                User,
-              ),
-            useValue: {},
+            id: '1',
+            email: 'test@test.ch',
+            passwordHash: 'secret',
           },
-        ],
-      }).compile();
+        ]);
 
-    service =
-      module.get(UsersService);
-  });
+        const users =
+          await service.findAll();
 
-  it('should be defined', () => {
-    expect(service).toBeDefined();
-  });
-});
+        expect(
+          users[0].passwordHash,
+        ).toBeUndefined();
+      },
+    );
+
+    it(
+      'findById returns null when missing',
+      async () => {
+
+        repository.findOne
+          .mockResolvedValue(null);
+
+        const result =
+          await service.findById(
+            'missing',
+          );
+
+        expect(result)
+          .toBeNull();
+      },
+    );
+
+    it(
+      'findById removes password hash',
+      async () => {
+
+        repository.findOne
+          .mockResolvedValue({
+            id: '1',
+            passwordHash: 'secret',
+          });
+
+        const result =
+          await service.findById('1');
+
+        expect(
+          result?.passwordHash,
+        ).toBeUndefined();
+      },
+    );
+
+    it(
+      'findByEmail delegates to repository',
+      async () => {
+
+        repository.findOne
+          .mockResolvedValue({
+            email: 'test@test.ch',
+          });
+
+        const result =
+          await service.findByEmail(
+            'test@test.ch',
+          );
+
+        expect(
+          result.email,
+        ).toBe(
+          'test@test.ch',
+        );
+      },
+    );
+
+    it(
+      'softDelete returns null when missing',
+      async () => {
+
+        repository.findOne
+          .mockResolvedValue(null);
+
+        const result =
+          await service.softDelete(
+            'missing',
+          );
+
+        expect(result)
+          .toBeNull();
+      },
+    );
+
+    it(
+      'softDelete sets deletedAt',
+      async () => {
+
+        const user: any = {
+          id: '1',
+        };
+
+        repository.findOne
+          .mockResolvedValue(user);
+
+        await service.softDelete('1');
+
+        expect(
+          user.deletedAt,
+        ).toBeInstanceOf(Date);
+      },
+    );
+
+    it(
+      'markEmailVerified returns null when missing',
+      async () => {
+
+        repository.findOne
+          .mockResolvedValue(null);
+
+        const result =
+          await service.markEmailVerified(
+            'missing',
+          );
+
+        expect(result)
+          .toBeNull();
+      },
+    );
+
+    it(
+      'markEmailVerified sets flag',
+      async () => {
+
+        const user: any = {
+          emailVerified: false,
+        };
+
+        repository.findOne
+          .mockResolvedValue(user);
+
+        await service.markEmailVerified(
+          '1',
+        );
+
+        expect(
+          user.emailVerified,
+        ).toBe(true);
+      },
+    );
+
+    it(
+      'updatePassword returns null when missing',
+      async () => {
+
+        repository.findOne
+          .mockResolvedValue(null);
+
+        const result =
+          await service.updatePassword(
+            '1',
+            'secret',
+          );
+
+        expect(result)
+          .toBeNull();
+      },
+    );
+
+    it(
+      'create stores hashed password',
+      async () => {
+
+        let savedUser: any;
+
+        repository.save
+          .mockImplementation(v => {
+            savedUser = v;
+
+            return {
+              ...v,
+              id: '1',
+            };
+          });
+
+        await service.create({
+          email: 'test@test.ch',
+          password: 'secret123',
+          firstName: 'Test',
+          lastName: 'User',
+        });
+
+        expect(
+          savedUser.passwordHash,
+        ).toBeDefined();
+
+        expect(
+          savedUser.passwordHash,
+        ).not.toBe(
+          'secret123',
+        );
+      },
+    );
+  },
+);
