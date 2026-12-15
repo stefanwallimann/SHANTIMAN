@@ -83,6 +83,10 @@ export class MembershipsService {
         userId,
       },
 
+      relations: {
+        product: true,
+      },
+
       order: {
         createdAt: 'DESC',
       },

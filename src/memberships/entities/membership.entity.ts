@@ -4,7 +4,13 @@ import {
   Column,
   CreateDateColumn,
   UpdateDateColumn,
+  ManyToOne,
+  JoinColumn,
 } from 'typeorm';
+
+import {
+  MembershipProduct,
+} from './membership-product.entity.js';
 
 @Entity('memberships')
 export class Membership {
@@ -60,4 +66,15 @@ export class Membership {
     name: 'updated_at',
   })
   updatedAt!: Date;
+
+  @ManyToOne(
+    () => MembershipProduct,
+    {
+      nullable: true,
+    },
+  )
+  @JoinColumn({
+    name: 'membership_product_id',
+  })
+  product?: MembershipProduct;
 }
