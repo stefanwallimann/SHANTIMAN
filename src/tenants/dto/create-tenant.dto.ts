@@ -1,0 +1,18 @@
+import {
+  IsEmail,
+  IsOptional,
+  IsString,
+} from 'class-validator';
+
+export class CreateTenantDto {
+
+  @IsString()
+  name!: string;
+
+  @IsString()
+  slug!: string;
+
+  @IsOptional()
+  @IsEmail()
+  email?: string;
+}

@@ -1,11 +1,14 @@
 import {
   Controller,
   Get,
+  Post,
+  Body,
   Param,
   UseGuards,
 } from '@nestjs/common';
 
 import { TenantsService } from './tenants.service.js';
+import { CreateTenantDto } from './dto/create-tenant.dto.js';
 
 import { JwtAuthGuard }
   from '../auth/guards/jwt-auth.guard.js';
@@ -21,6 +24,21 @@ export class TenantsController {
   constructor(
     private readonly tenantsService: TenantsService,
   ) {}
+
+  @UseGuards(
+    JwtAuthGuard,
+    PermissionsGuard,
+  )
+  @Permissions('settings.manage')
+  @Post()
+  async create(
+    @Body()
+    dto: CreateTenantDto,
+  ) {
+    return this.tenantsService.create(
+      dto,
+    );
+  }
 
   @UseGuards(
     JwtAuthGuard,

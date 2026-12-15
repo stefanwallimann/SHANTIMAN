@@ -7,6 +7,7 @@ import { Tenant } from './entities/tenant.entity.js';
 import { TenantSettings } from './entities/tenant-settings.entity.js';
 import { TenantLocation } from './entities/tenant-location.entity.js';
 import { TenantStaff } from './entities/tenant-staff.entity.js';
+import { CreateTenantDto } from './dto/create-tenant.dto.js';
 
 @Injectable()
 export class TenantsService {
@@ -29,6 +30,28 @@ export class TenantsService {
 
   async findAll() {
     return this.tenantsRepository.find();
+  }
+
+  async create(
+    dto: CreateTenantDto,
+  ) {
+
+    const tenant =
+      await this.tenantsRepository.save(
+        this.tenantsRepository.create({
+          name: dto.name,
+          slug: dto.slug,
+          email: dto.email,
+        }),
+      );
+
+    await this.settingsRepository.save(
+      this.settingsRepository.create({
+        tenantId: tenant.id,
+      }),
+    );
+
+    return tenant;
   }
 
   async findOne(id: string) {
