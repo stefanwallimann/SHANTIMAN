@@ -18,6 +18,9 @@ import { AttendancesModule }
 import { WaitlistsModule }
   from '../waitlists/waitlists.module.js';
 
+import { CourseSessionsModule }
+  from '../course-sessions/course-sessions.module.js';
+
 import { MemberPortalController }
   from './member-portal.controller.js';
 
@@ -32,6 +35,7 @@ import { MemberPortalService }
     NotificationsModule,
     AttendancesModule,
     WaitlistsModule,
+    CourseSessionsModule,
   ],
 
   controllers: [

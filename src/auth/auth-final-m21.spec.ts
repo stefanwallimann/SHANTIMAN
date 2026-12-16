@@ -77,6 +77,7 @@ describe('M2.1 Invalid Login', () => {
   let memberships: any;
   let resolver: any;
   let service: AuthService;
+  let tenants: any;
 
   beforeEach(() => {
     vi.mocked(bcrypt.compare).mockReset();
@@ -84,7 +85,13 @@ describe('M2.1 Invalid Login', () => {
     jwt = { signAsync: vi.fn() };
     memberships = { find: vi.fn() };
     resolver = { resolve: vi.fn() };
-    service = new AuthService(users, jwt, memberships, resolver);
+    tenants = {
+      findOne: vi.fn().mockResolvedValue({
+        id: 'tenant-1',
+        isActive: true,
+      }),
+    };
+    service = new AuthService(users, jwt, memberships, resolver, tenants);
   });
 
   it('rejects unknown users', async () => {

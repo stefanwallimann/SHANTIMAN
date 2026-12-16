@@ -64,6 +64,30 @@ export class WaitlistsService {
     });
   }
 
+  async removeOwn(
+    id: string,
+    tenantId: string,
+    userId: string,
+  ) {
+    if (!id || !tenantId || !userId) {
+      throw new Error('Missing authenticated context');
+    }
+
+    const result = await this.repository.delete({
+      id,
+      tenantId,
+      userId,
+    });
+
+    if (!result.affected) {
+      return null;
+    }
+
+    return {
+      deleted: true,
+    };
+  }
+
   async remove(
     id: string,
     tenantId: string,
@@ -88,6 +112,24 @@ export class WaitlistsService {
     return {
       deleted: true,
     };
+  }
+
+  async createOwn(
+    sessionId: string,
+    tenantId: string,
+    userId: string,
+  ) {
+    if (!sessionId || !tenantId || !userId) {
+      throw new Error('Missing authenticated context');
+    }
+
+    return this.create(
+      {
+        sessionId,
+        userId,
+      },
+      tenantId,
+    );
   }
 
   async create(

@@ -1,4 +1,11 @@
-import { Injectable } from '@nestjs/common';
+import {
+  Injectable,
+  NotFoundException,
+  BadRequestException,
+} from '@nestjs/common';
+
+import { CourseSessionsService }
+  from '../course-sessions/course-sessions.service.js';
 
 import { UsersService }
   from '../users/users.service.js';
@@ -39,6 +46,9 @@ export class MemberPortalService {
 
     private readonly waitlistsService:
       WaitlistsService,
+
+    private readonly courseSessionsService:
+      CourseSessionsService,
   ) {}
 
   async getProfile(
@@ -91,11 +101,41 @@ export class MemberPortalService {
       );
   }
 
+  private async validateSession(
+    sessionId: string,
+    tenantId: string,
+  ) {
+    if (!sessionId || !tenantId) {
+      throw new BadRequestException(
+        'Missing session or tenant context',
+      );
+    }
+
+    const session =
+      await this.courseSessionsService.findOne(
+        sessionId,
+        tenantId,
+      );
+
+    if (!session) {
+      throw new NotFoundException(
+        'Session not found',
+      );
+    }
+
+    return session;
+  }
+
   async createBooking(
     dto: any,
     tenantId: string,
     userId: string,
   ) {
+    await this.validateSession(
+      dto?.sessionId,
+      tenantId,
+    );
+
     return this.bookingsService.create(
       dto,
       tenantId,
@@ -106,10 +146,12 @@ export class MemberPortalService {
   async cancelBooking(
     bookingId: string,
     tenantId: string,
+    userId: string,
   ) {
-    return this.bookingsService.cancel(
+    return this.bookingsService.cancelOwn(
       bookingId,
       tenantId,
+      userId,
     );
   }
 
@@ -124,22 +166,31 @@ export class MemberPortalService {
   }
 
   async joinWaitlist(
-    dto: any,
+    dto: { sessionId: string },
     tenantId: string,
+    userId: string,
   ) {
-    return this.waitlistsService.create(
-      dto,
+    await this.validateSession(
+      dto?.sessionId,
       tenantId,
+    );
+
+    return this.waitlistsService.createOwn(
+      dto.sessionId,
+      tenantId,
+      userId,
     );
   }
 
   async leaveWaitlist(
     id: string,
     tenantId: string,
+    userId: string,
   ) {
-    return this.waitlistsService.remove(
+    return this.waitlistsService.removeOwn(
       id,
       tenantId,
+      userId,
     );
   }
 }

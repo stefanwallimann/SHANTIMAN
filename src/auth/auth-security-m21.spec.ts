@@ -20,19 +20,26 @@ describe('M2.1 JWT security', () => {
   let jwt: any;
   let memberships: any;
   let resolver: any;
+  let tenants: any;
 
   beforeEach(() => {
     users = { findByEmail: vi.fn() };
     jwt = { signAsync: vi.fn().mockResolvedValue('token') };
     memberships = { find: vi.fn() };
     resolver = { resolve: vi.fn() };
+    tenants = {
+      findOne: vi.fn().mockResolvedValue({
+        id: 'tenant-1',
+        isActive: true,
+      }),
+    };
 
     vi.mocked(bcrypt.compare).mockReset();
     vi.mocked(bcrypt.compare)
       .mockResolvedValue(true as never);
 
     service = new AuthService(
-      users, jwt, memberships, resolver,
+      users, jwt, memberships, resolver, tenants,
     );
   });
 
@@ -41,6 +48,7 @@ describe('M2.1 JWT security', () => {
       id: 'user-1',
       email: 'test@example.ch',
       passwordHash: 'hash',
+      isActive: true,
       roles,
     });
   }

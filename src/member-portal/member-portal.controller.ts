@@ -116,11 +116,15 @@ export class MemberPortalController {
 
     @TenantId()
     tenantId: string,
+
+    @UserId()
+    userId: string,
   ) {
     return this.memberPortalService
       .cancelBooking(
         bookingId,
         tenantId,
+        userId,
       );
   }
 
@@ -143,11 +147,15 @@ export class MemberPortalController {
 
     @TenantId()
     tenantId: string,
+
+    @UserId()
+    userId: string,
   ) {
     return this.memberPortalService
       .joinWaitlist(
         dto,
         tenantId,
+        userId,
       );
   }
 
@@ -158,11 +166,15 @@ export class MemberPortalController {
 
     @TenantId()
     tenantId: string,
+
+    @UserId()
+    userId: string,
   ) {
     return this.memberPortalService
       .leaveWaitlist(
         id,
         tenantId,
+        userId,
       );
   }
 }

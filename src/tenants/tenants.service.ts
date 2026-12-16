@@ -2,6 +2,7 @@ import {
   Injectable,
   ConflictException,
   InternalServerErrorException,
+  NotFoundException,
 } from '@nestjs/common';
 
 import * as bcrypt from 'bcrypt';
@@ -171,6 +172,26 @@ export class TenantsService {
     } finally {
       await queryRunner.release();
     }
+  }
+
+  async updateStatus(
+    id: string,
+    isActive: boolean,
+  ) {
+    const tenant =
+      await this.tenantsRepository.findOne({
+        where: { id },
+      });
+
+    if (!tenant) {
+      throw new NotFoundException(
+        'Tenant not found',
+      );
+    }
+
+    tenant.isActive = isActive;
+
+    return this.tenantsRepository.save(tenant);
   }
 
   async findOne(id: string) {

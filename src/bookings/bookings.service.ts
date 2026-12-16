@@ -108,11 +108,36 @@ export class BookingsService {
     id: string,
     tenantId: string,
   ) {
+    return this.cancelScoped(id, tenantId);
+  }
+
+  async cancelOwn(
+    id: string,
+    tenantId: string,
+    userId: string,
+  ) {
+    if (!userId || !tenantId) {
+      throw new Error('Missing authenticated context');
+    }
+
+    return this.cancelScoped(
+      id,
+      tenantId,
+      userId,
+    );
+  }
+
+  private async cancelScoped(
+    id: string,
+    tenantId: string,
+    userId?: string,
+  ) {
     const booking =
       await this.bookingsRepository.findOne({
         where: {
           id,
           tenantId,
+          ...(userId ? { userId } : {}),
         },
       });
 

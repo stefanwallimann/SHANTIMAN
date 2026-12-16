@@ -14,6 +14,8 @@ import { UsersService }
 
 import { TenantUser }
   from '../tenants/entities/tenant-user.entity.js';
+import { Tenant }
+  from '../tenants/entities/tenant.entity.js';
 
 import { TenantRoleResolverService } from './tenant-role-resolver.service.js';
 
@@ -32,6 +34,10 @@ export class AuthService {
 
     private readonly tenantRoleResolver:
       TenantRoleResolverService,
+
+    @InjectRepository(Tenant)
+    private readonly tenantsRepository:
+      Repository<Tenant>,
   ) {}
 
   async login(
@@ -61,6 +67,12 @@ export class AuthService {
         success: false,
         message: 'Invalid credentials',
       };
+    }
+
+    if (user.isActive !== true) {
+      throw new ForbiddenException(
+        'User inactive',
+      );
     }
 
     const globalRoles = user.roles ?? [];
@@ -111,6 +123,20 @@ export class AuthService {
       }
 
       tenantId = tenantIds[0];
+
+      const tenant =
+        await this.tenantsRepository.findOne({
+          where: {
+            id: tenantId,
+            isActive: true,
+          },
+        });
+
+      if (!tenant) {
+        throw new ForbiddenException(
+          'Tenant inactive or missing',
+        );
+      }
 
       const resolved =
         await this.tenantRoleResolver.resolve(

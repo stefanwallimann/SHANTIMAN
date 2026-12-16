@@ -20,6 +20,8 @@ import { TenantUser }
 
 import { TenantUserRole } from '../tenants/entities/tenant-user-role.entity.js';
 import { Role } from '../roles/entities/role.entity.js';
+import { User } from '../users/entities/user.entity.js';
+import { Tenant } from '../tenants/entities/tenant.entity.js';
 import { TenantRoleResolverService } from './tenant-role-resolver.service.js';
 
 @Module({
@@ -32,6 +34,8 @@ import { TenantRoleResolverService } from './tenant-role-resolver.service.js';
       TenantUser,
       TenantUserRole,
       Role,
+      User,
+      Tenant,
     ]),
 
     JwtModule.registerAsync({

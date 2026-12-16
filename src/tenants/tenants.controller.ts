@@ -2,6 +2,7 @@ import {
   Controller,
   Get,
   Post,
+  Patch,
   Body,
   Param,
   UseGuards,
@@ -9,6 +10,7 @@ import {
 
 import { TenantsService } from './tenants.service.js';
 import { CreateTenantDto } from './dto/create-tenant.dto.js';
+import { UpdateTenantStatusDto } from './dto/update-tenant-status.dto.js';
 
 import { JwtAuthGuard }
   from '../auth/guards/jwt-auth.guard.js';
@@ -58,6 +60,24 @@ export class TenantsController {
   @Get()
   async findAll() {
     return this.tenantsService.findAll();
+  }
+
+  @UseGuards(
+    JwtAuthGuard,
+    RolesGuard,
+    PermissionsGuard,
+  )
+  @Roles('SUPER_ADMIN')
+  @Permissions('settings.manage')
+  @Patch(':id/status')
+  async updateStatus(
+    @Param('id') id: string,
+    @Body() dto: UpdateTenantStatusDto,
+  ) {
+    return this.tenantsService.updateStatus(
+      id,
+      dto.isActive,
+    );
   }
 
   @UseGuards(
