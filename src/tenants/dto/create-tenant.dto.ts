@@ -2,6 +2,7 @@ import {
   IsEmail,
   IsOptional,
   IsString,
+  MinLength,
 } from 'class-validator';
 
 export class CreateTenantDto {
@@ -15,4 +16,17 @@ export class CreateTenantDto {
   @IsOptional()
   @IsEmail()
   email?: string;
+
+  @IsString()
+  adminFirstName!: string;
+
+  @IsString()
+  adminLastName!: string;
+
+  @IsEmail()
+  adminEmail!: string;
+
+  @IsString()
+  @MinLength(8)
+  adminPassword!: string;
 }

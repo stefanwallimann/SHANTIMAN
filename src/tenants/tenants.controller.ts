@@ -19,6 +19,12 @@ import { PermissionsGuard }
 import { Permissions }
   from '../auth/decorators/permissions.decorator.js';
 
+import { RolesGuard }
+  from '../auth/guards/roles.guard.js';
+
+import { Roles }
+  from '../auth/decorators/roles.decorator.js';
+
 @Controller('tenants')
 export class TenantsController {
   constructor(
@@ -27,8 +33,10 @@ export class TenantsController {
 
   @UseGuards(
     JwtAuthGuard,
+    RolesGuard,
     PermissionsGuard,
   )
+  @Roles('SUPER_ADMIN')
   @Permissions('settings.manage')
   @Post()
   async create(

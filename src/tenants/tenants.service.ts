@@ -1,13 +1,32 @@
-import { Injectable } from '@nestjs/common';
+import {
+  Injectable,
+  ConflictException,
+  InternalServerErrorException,
+} from '@nestjs/common';
+
+import * as bcrypt from 'bcrypt';
 import { InjectRepository } from '@nestjs/typeorm';
 
-import { Repository } from 'typeorm';
+import { Repository, DataSource } from 'typeorm';
 
 import { Tenant } from './entities/tenant.entity.js';
 import { TenantSettings } from './entities/tenant-settings.entity.js';
 import { TenantLocation } from './entities/tenant-location.entity.js';
 import { TenantStaff } from './entities/tenant-staff.entity.js';
 import { CreateTenantDto } from './dto/create-tenant.dto.js';
+
+import { User }
+  from '../users/entities/user.entity.js';
+
+import { Role }
+  from '../roles/entities/role.entity.js';
+
+import { TenantUser }
+  from './entities/tenant-user.entity.js';
+
+import { TenantUserRole }
+  from './entities/tenant-user-role.entity.js';
+
 
 @Injectable()
 export class TenantsService {
@@ -26,32 +45,132 @@ export class TenantsService {
     @InjectRepository(TenantStaff)
     private readonly staffRepository:
       Repository<TenantStaff>,
+    private readonly dataSource: DataSource,
   ) {}
 
   async findAll() {
     return this.tenantsRepository.find();
   }
 
-  async create(
-    dto: CreateTenantDto,
-  ) {
+  async create(dto: CreateTenantDto) {
+    const queryRunner =
+      this.dataSource.createQueryRunner();
 
-    const tenant =
-      await this.tenantsRepository.save(
-        this.tenantsRepository.create({
-          name: dto.name,
-          slug: dto.slug,
-          email: dto.email,
-        }),
+    try {
+      await queryRunner.connect();
+      await queryRunner.startTransaction();
+
+      const ownerRole =
+        await queryRunner.manager.findOne(
+          Role,
+          {
+            where: {
+              name: 'BUSINESS_OWNER',
+            },
+          },
+        );
+
+      if (!ownerRole) {
+        throw new InternalServerErrorException(
+          'BUSINESS_OWNER role not found',
+        );
+      }
+
+      const tenant =
+        queryRunner.manager.create(
+          Tenant,
+          {
+            name: dto.name,
+            slug: dto.slug,
+            email: dto.email,
+          },
+        );
+
+      await queryRunner.manager.save(tenant);
+
+      const settings =
+        queryRunner.manager.create(
+          TenantSettings,
+          {
+            tenantId: tenant.id,
+          },
+        );
+
+      await queryRunner.manager.save(settings);
+
+      const passwordHash =
+        await bcrypt.hash(
+          dto.adminPassword,
+          12,
+        );
+
+      const user =
+        queryRunner.manager.create(
+          User,
+          {
+            email: dto.adminEmail,
+            firstName: dto.adminFirstName,
+            lastName: dto.adminLastName,
+            passwordHash,
+            emailVerified: false,
+          },
+        );
+
+      await queryRunner.manager.save(user);
+
+      const tenantUser =
+        queryRunner.manager.create(
+          TenantUser,
+          {
+            tenantId: tenant.id,
+            userId: user.id,
+          },
+        );
+
+      await queryRunner.manager.save(
+        tenantUser,
       );
 
-    await this.settingsRepository.save(
-      this.settingsRepository.create({
-        tenantId: tenant.id,
-      }),
-    );
+      const tenantUserRole =
+        queryRunner.manager.create(
+          TenantUserRole,
+          {
+            tenantId: tenant.id,
+            userId: user.id,
+            roleId: ownerRole.id,
+          },
+        );
 
-    return tenant;
+      await queryRunner.manager.save(
+        tenantUserRole,
+      );
+
+      await queryRunner.commitTransaction();
+
+      return tenant;
+
+    } catch (error: unknown) {
+
+      if (queryRunner.isTransactionActive) {
+        await queryRunner.rollbackTransaction();
+      }
+
+      if (
+        typeof error === 'object' &&
+        error !== null &&
+        'code' in error &&
+        error.code === '23505'
+      ) {
+        throw new ConflictException(
+          'Tenant slug or admin email already exists',
+        );
+      }
+
+      throw error;
+
+    } finally {
+      await queryRunner.release();
+    }
   }
 
   async findOne(id: string) {
