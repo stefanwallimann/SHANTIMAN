@@ -50,8 +50,10 @@ export class TenantsController {
 
   @UseGuards(
     JwtAuthGuard,
+    RolesGuard,
     PermissionsGuard,
   )
+  @Roles('SUPER_ADMIN')
   @Permissions('settings.manage')
   @Get()
   async findAll() {
@@ -60,8 +62,10 @@ export class TenantsController {
 
   @UseGuards(
     JwtAuthGuard,
+    RolesGuard,
     PermissionsGuard,
   )
+  @Roles('SUPER_ADMIN')
   @Permissions('settings.manage')
   @Get(':id')
   async findOne(
@@ -72,8 +76,10 @@ export class TenantsController {
 
   @UseGuards(
     JwtAuthGuard,
+    RolesGuard,
     PermissionsGuard,
   )
+  @Roles('SUPER_ADMIN')
   @Permissions('settings.manage')
   @Get(':id/settings')
   async findSettings(
@@ -84,8 +90,10 @@ export class TenantsController {
 
   @UseGuards(
     JwtAuthGuard,
+    RolesGuard,
     PermissionsGuard,
   )
+  @Roles('SUPER_ADMIN')
   @Permissions('settings.manage')
   @Get(':id/locations')
   async findLocations(
@@ -96,8 +104,10 @@ export class TenantsController {
 
   @UseGuards(
     JwtAuthGuard,
+    RolesGuard,
     PermissionsGuard,
   )
+  @Roles('SUPER_ADMIN')
   @Permissions('settings.manage')
   @Get(':id/staff')
   async findStaff(

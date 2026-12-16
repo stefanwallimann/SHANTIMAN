@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, ForbiddenException } from '@nestjs/common';
 
 import * as bcrypt from 'bcrypt';
 
@@ -15,6 +15,8 @@ import { UsersService }
 import { TenantUser }
   from '../tenants/entities/tenant-user.entity.js';
 
+import { TenantRoleResolverService } from './tenant-role-resolver.service.js';
+
 @Injectable()
 export class AuthService {
   constructor(
@@ -27,6 +29,9 @@ export class AuthService {
     @InjectRepository(TenantUser)
     private readonly tenantUsersRepository:
       Repository<TenantUser>,
+
+    private readonly tenantRoleResolver:
+      TenantRoleResolverService,
   ) {}
 
   async login(
@@ -58,36 +63,77 @@ export class AuthService {
       };
     }
 
-    const tenantMembership =
-      await this.tenantUsersRepository.findOne({
-        where: {
-          userId: user.id,
-        },
-      });
+    const globalRoles = user.roles ?? [];
 
-    const permissions =
-      user.roles.flatMap(
-        role =>
-          role.permissions?.map(
+    const isSuperAdmin = globalRoles.some(
+      role => role.name === 'SUPER_ADMIN',
+    );
+
+    let tenantId: string | null = null;
+    let roles: string[] = [];
+    let permissions: string[] = [];
+
+    if (isSuperAdmin) {
+      roles = ['SUPER_ADMIN'];
+
+      const platformRole = globalRoles.find(
+        role => role.name === 'SUPER_ADMIN',
+      );
+
+      permissions = [
+        ...new Set(
+          platformRole?.permissions?.map(
             permission => permission.name,
           ) ?? [],
-      );
+        ),
+      ];
+
+    } else {
+      const memberships =
+        await this.tenantUsersRepository.find({
+          where: {
+            userId: user.id,
+          },
+        });
+
+      const tenantIds = [
+        ...new Set(
+          memberships.map(
+            membership => membership.tenantId,
+          ),
+        ),
+      ];
+
+      if (tenantIds.length !== 1) {
+        throw new ForbiddenException(
+          'Tenant selection required or membership missing',
+        );
+      }
+
+      tenantId = tenantIds[0];
+
+      const resolved =
+        await this.tenantRoleResolver.resolve(
+          tenantId,
+          user.id,
+        );
+
+      if (resolved.roles.length === 0) {
+        throw new ForbiddenException(
+          'No tenant role assigned',
+        );
+      }
+
+      roles = resolved.roles;
+      permissions = resolved.permissions;
+    }
 
     const payload = {
       sub: user.id,
-
       email: user.email,
-
-      tenantId:
-        tenantMembership?.tenantId ?? null,
-
-      roles: user.roles.map(
-        role => role.name,
-      ),
-
-      permissions: [
-        ...new Set(permissions),
-      ],
+      tenantId,
+      roles,
+      permissions,
     };
 
     const accessToken =
