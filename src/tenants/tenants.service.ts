@@ -1,3 +1,4 @@
+import { ForbiddenException } from '@nestjs/common';
 import {
   Injectable,
   ConflictException,
@@ -86,6 +87,8 @@ export class TenantsService {
             name: dto.name,
             slug: dto.slug,
             email: dto.email,
+            onboardingStatus: 'INVITED',
+            isActive: false,
           },
         );
 
@@ -211,6 +214,15 @@ export class TenantsService {
     if (!tenant) {
       throw new NotFoundException(
         'Tenant not found',
+      );
+    }
+
+    if (
+      isActive &&
+      tenant.onboardingStatus !== 'APPROVED'
+    ) {
+      throw new ForbiddenException(
+        'Tenant onboarding not approved',
       );
     }
 

@@ -78,8 +78,16 @@ export class Tenant {
   logoUrl?: string;
 
   @Column({
+    name: 'onboarding_status',
+    type: 'varchar',
+    length: 32,
+    default: 'INVITED',
+  })
+  onboardingStatus!: string;
+
+  @Column({
     name: 'is_active',
-    default: true,
+    default: false,
   })
   isActive!: boolean;
 

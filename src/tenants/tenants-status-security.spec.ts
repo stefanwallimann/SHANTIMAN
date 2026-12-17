@@ -1,3 +1,4 @@
+import { ForbiddenException } from '@nestjs/common';
 import {
   describe, it, expect, vi, beforeEach,
 } from 'vitest';
@@ -199,6 +200,7 @@ describe('M2.1-B Tenant Status Service', () => {
     repository.findOne.mockResolvedValue({
       id: 'tenant-1',
       isActive: false,
+      onboardingStatus: 'APPROVED',
     });
 
     repository.save.mockImplementation(
@@ -212,6 +214,27 @@ describe('M2.1-B Tenant Status Service', () => {
 
     expect(result.isActive).toBe(true);
   });
+
+  for (const status of [
+    'INVITED',
+    'REGISTRATION_IN_PROGRESS',
+    'WAITING_FOR_APPROVAL',
+    'REJECTED',
+  ]) {
+    it(`rejects activation for ${status}`, async () => {
+      repository.findOne.mockResolvedValue({
+        id: 'tenant-1',
+        isActive: false,
+        onboardingStatus: status,
+      });
+
+      await expect(
+        service.updateStatus('tenant-1', true),
+      ).rejects.toBeInstanceOf(ForbiddenException);
+
+      expect(repository.save).not.toHaveBeenCalled();
+    });
+  }
 
   it('rejects unknown tenant without saving', async () => {
     repository.findOne.mockResolvedValue(null);
