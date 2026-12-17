@@ -1,3 +1,4 @@
+import { UpdateTenantDto } from './dto/update-tenant.dto.js';
 import {
   Controller,
   Get,
@@ -78,6 +79,21 @@ export class TenantsController {
       id,
       dto.isActive,
     );
+  }
+
+  @UseGuards(
+    JwtAuthGuard,
+    RolesGuard,
+    PermissionsGuard,
+  )
+  @Roles('SUPER_ADMIN')
+  @Permissions('settings.manage')
+  @Patch(':id')
+  async update(
+    @Param('id') id: string,
+    @Body() dto: UpdateTenantDto,
+  ) {
+    return this.tenantsService.update(id, dto);
   }
 
   @UseGuards(

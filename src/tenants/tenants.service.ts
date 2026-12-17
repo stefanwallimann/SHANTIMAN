@@ -29,6 +29,8 @@ import { TenantUserRole }
   from './entities/tenant-user-role.entity.js';
 
 
+import { UpdateTenantDto } from './dto/update-tenant.dto.js';
+
 @Injectable()
 export class TenantsService {
   constructor(
@@ -172,6 +174,29 @@ export class TenantsService {
     } finally {
       await queryRunner.release();
     }
+  }
+
+  async update(id: string, dto: UpdateTenantDto) {
+    const tenant = await this.tenantsRepository.findOne({
+      where: { id },
+    });
+
+    if (!tenant) {
+      throw new NotFoundException('Tenant not found');
+    }
+
+    const fields = [
+      'name', 'email', 'phone', 'website',
+      'street', 'zipCode', 'city', 'country',
+    ] as const;
+
+    for (const field of fields) {
+      if (dto[field] !== undefined) {
+        tenant[field] = dto[field]!;
+      }
+    }
+
+    return this.tenantsRepository.save(tenant);
   }
 
   async updateStatus(
