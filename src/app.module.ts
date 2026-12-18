@@ -1,3 +1,4 @@
+import { TenantRegistrationModule } from './tenant-registration/tenant-registration.module.js';
 import { InvitationDeliveryOutbox } from './tenants/entities/invitation-delivery-outbox.entity.js';
 import { TenantInvitation } from './tenants/entities/tenant-invitation.entity.js';
 import { Module } from '@nestjs/common';
@@ -113,6 +114,7 @@ import {
 
 @Module({
   imports: [
+    TenantRegistrationModule,
 
     ScheduleModule.forRoot(),
     ConfigModule.forRoot({
