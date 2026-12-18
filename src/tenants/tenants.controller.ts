@@ -6,11 +6,15 @@ import {
   Patch,
   Body,
   Param,
+  Req,
+  UnauthorizedException,
   UseGuards,
 } from '@nestjs/common';
 
 import { TenantsService } from './tenants.service.js';
 import { CreateTenantDto } from './dto/create-tenant.dto.js';
+import { CreateTenantInvitationDto } from './dto/create-tenant-invitation.dto.js';
+import { TenantInvitationService } from './tenant-invitation.service.js';
 import { UpdateTenantStatusDto } from './dto/update-tenant-status.dto.js';
 
 import { JwtAuthGuard }
@@ -32,7 +36,28 @@ import { Roles }
 export class TenantsController {
   constructor(
     private readonly tenantsService: TenantsService,
+    private readonly invitationService: TenantInvitationService,
   ) {}
+
+  @UseGuards(JwtAuthGuard, RolesGuard, PermissionsGuard)
+  @Roles('SUPER_ADMIN')
+  @Permissions('settings.manage')
+  @Post('invitations')
+  async createInvitation(
+    @Body() dto: CreateTenantInvitationDto,
+    @Req() req: { user?: { userId?: string } },
+  ) {
+    const userId = req.user?.userId;
+    if (!userId) throw new UnauthorizedException();
+    const result = await this.invitationService.create(dto, userId);
+    return {
+      tenantId: result.tenantId,
+      invitationId: result.invitationId,
+      onboardingStatus: 'INVITED',
+      isActive: false,
+      deliveryStatus: 'PENDING',
+    };
+  }
 
   @UseGuards(
     JwtAuthGuard,
