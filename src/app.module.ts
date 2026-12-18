@@ -1,3 +1,5 @@
+import { InvitationDeliveryOutbox } from './tenants/entities/invitation-delivery-outbox.entity.js';
+import { TenantInvitation } from './tenants/entities/tenant-invitation.entity.js';
 import { Module } from '@nestjs/common';
 
 import {
@@ -148,6 +150,8 @@ import {
         TenantStaff,
         TenantUser,
         TenantUserRole,
+        TenantInvitation,
+        InvitationDeliveryOutbox,
 
         Course,
         CourseSession,

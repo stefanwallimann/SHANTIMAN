@@ -1,3 +1,6 @@
+import { InvitationCryptoService } from './invitation-crypto.service.js';
+import { InvitationDeliveryOutbox } from './entities/invitation-delivery-outbox.entity.js';
+import { TenantInvitation } from './entities/tenant-invitation.entity.js';
 import { Module } from '@nestjs/common';
 
 import { RolesGuard }
@@ -26,6 +29,8 @@ import { TenantsController }
 import { TenantsService }
   from './tenants.service.js';
 
+import { TenantInvitationService } from './tenant-invitation.service.js';
+
 @Module({
   imports: [
     UsersModule,
@@ -38,6 +43,8 @@ import { TenantsService }
 
       TenantUser,
       TenantUserRole,
+      TenantInvitation,
+      InvitationDeliveryOutbox,
 
       Role,
     ]),
@@ -49,6 +56,8 @@ import { TenantsService }
 
   providers: [
     TenantsService,
+    TenantInvitationService,
+    InvitationCryptoService,
     RolesGuard,
     PermissionsGuard,
   ],
