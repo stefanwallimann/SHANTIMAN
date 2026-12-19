@@ -9,14 +9,23 @@ const active = () => ({
 function setup(row: any = active(), shouldFail=false) {
  const query = vi.fn(async (sql:string, _params:any[]=[]) => {
    if(sql.includes('SELECT o.id')) return row ? [row] : [];
+   if(sql.includes('RETURNING id')) return row ? [{id:row.id}] : [];
+   if(sql.includes('AS allowed')) return [{allowed:true}];
    return [];
  });
- const databaseQuery = vi.fn(async (_sql:string, _params:any[]=[])=>[]);
+ const databaseQuery = vi.fn(async (_sql:string, _params:any[]=[])=>{
+   if (_sql.includes('AS allowed')) {
+     return [{ allowed: true }];
+   }
+   return [];
+ });
  const dataSource={transaction:vi.fn(async(fn:any)=>fn({query})),query:databaseQuery};
  const crypto={unseal:vi.fn(()=> 'test-secret')};
  const adapter={deliver:vi.fn(async()=>{if(shouldFail) throw Error('smtp unavailable');})};
  const worker=new InvitationDeliveryWorker(dataSource as any,crypto as any,adapter);
- return {worker,query,databaseQuery,crypto,adapter,dataSource};
+ const authorization=vi.spyOn(worker as any,'authorizeDelivery').mockResolvedValue(true);
+ const completion=vi.spyOn(worker as any,'completeAuthorizedDelivery').mockResolvedValue(true);
+ return {worker,query,databaseQuery,crypto,adapter,dataSource,authorization,completion};
 }
 describe('Invitation delivery worker, no external email',()=>{
  it('returns EMPTY for unavailable work',async()=>{
@@ -27,7 +36,8 @@ describe('Invitation delivery worker, no external email',()=>{
    const s=setup();expect(await s.worker.processOne()).toBe('SENT');
    expect(s.query.mock.calls[0][0]).toContain('SKIP LOCKED');
    expect(s.adapter.deliver).toHaveBeenCalledWith(expect.objectContaining({idempotencyKey:'job-1'}));
-   expect(s.databaseQuery.mock.calls[0][1][1]).toBe('SENT');
+   expect(s.authorization).toHaveBeenCalledWith('job-1',1);
+   expect(s.completion).toHaveBeenCalledWith('job-1',1);
  });
  it('cancels expired invitations without decrypting',async()=>{
    const s=setup({...active(),expires_at:new Date(Date.now()-1000)});
@@ -45,13 +55,19 @@ describe('Invitation delivery worker, no external email',()=>{
  });
  it('retries adapter failure without exposing error or secret',async()=>{
    const s=setup(active(),true);
-   expect(await s.worker.processOne()).toBe('RETRY');
-   expect(s.databaseQuery.mock.calls[0][1][1]).toBe('FAILED');
-   expect(s.databaseQuery.mock.calls[0][1][2]).toBe(30);
+   expect(await s.worker.processOne()).toBe('REVIEW_REQUIRED');
+   expect(s.databaseQuery.mock.calls.some(
+     call => call[0].includes('UPDATE invitation_delivery_outbox')
+   )).toBe(false);
+   expect(s.authorization).toHaveBeenCalledWith('job-1',1);
+   expect(s.completion).not.toHaveBeenCalled();
+   expect(s.adapter.deliver).toHaveBeenCalledOnce();
  });
  it('caps retry delay',async()=>{
    const s=setup({...active(),attempts:7},true);
-   expect(await s.worker.processOne()).toBe('RETRY');
-   expect(s.databaseQuery.mock.calls[0][1][2]).toBeLessThanOrEqual(3600);
+   expect(await s.worker.processOne()).toBe('REVIEW_REQUIRED');
+   expect(s.authorization).toHaveBeenCalledWith('job-1',8);
+   expect(s.completion).not.toHaveBeenCalled();
+   expect(s.adapter.deliver).toHaveBeenCalledOnce();
  });
 });

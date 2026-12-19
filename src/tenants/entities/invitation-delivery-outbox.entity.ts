@@ -10,9 +10,23 @@ export class InvitationDeliveryOutbox {
  @Column({length:24}) iv!: string;
  @Column({name:'auth_tag',length:32}) authTag!: string;
  @Column({name:'key_version',length:32}) keyVersion!: string;
- @Column({length:16,default:'PENDING'}) status!: string;
+ @Column({length:32,default:'PENDING'}) status!: string;
  @Column({default:0}) attempts!: number;
  @Column({name:'next_attempt_at',type:'timestamptz',default:()=> 'now()'}) nextAttemptAt!: Date;
+ @Column({
+   name: 'authorized_at',
+   type: 'timestamptz',
+   nullable: true,
+ })
+ authorizedAt!: Date | null;
+
+ @Column({
+   name: 'authorization_attempt',
+   type: 'integer',
+   nullable: true,
+ })
+ authorizationAttempt!: number | null;
+
  @Column({name:'sent_at',type:'timestamptz',nullable:true}) sentAt!: Date | null;
  @CreateDateColumn({name:'created_at',type:'timestamptz'}) createdAt!: Date;
  @UpdateDateColumn({name:'updated_at',type:'timestamptz'}) updatedAt!: Date;
