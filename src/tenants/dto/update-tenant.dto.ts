@@ -1,4 +1,7 @@
 import {
+  IsInt,
+  Min,
+  IsBoolean,
   IsEmail,
   IsNotEmpty,
   ValidateIf,
@@ -8,6 +11,35 @@ import {
 } from 'class-validator';
 
 export class UpdateTenantDto {
+  @ValidateIf((_, v) => v !== undefined && v !== null)
+  @IsString()
+  @MaxLength(1000)
+  description?: string | null;
+
+  @ValidateIf((_, v) => v !== undefined && v !== null)
+  @IsInt()
+  @Min(0)
+  activeParticipantsCount?: number | null;
+
+  @ValidateIf((_, v) => v !== undefined && v !== null)
+  @IsInt()
+  @Min(0)
+  activeTrainersCount?: number | null;
+
+  @ValidateIf((_, v) => v !== undefined && v !== null)
+  @IsBoolean()
+  healthInsuranceRecognized?: boolean | null;
+
+  @ValidateIf((_, v) => v !== undefined && v !== null)
+  @IsString()
+  @MaxLength(1000)
+  healthInsuranceDetails?: string | null;
+
+  @ValidateIf((_, v) => v !== undefined && v !== null)
+  @IsString()
+  @MaxLength(2048)
+  googleMapsUrl?: string | null;
+
   @ValidateIf((_, value) => value !== undefined)
   @IsString()
   @IsNotEmpty()

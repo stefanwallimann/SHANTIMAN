@@ -1,4 +1,4 @@
-import { ForbiddenException } from '@nestjs/common';
+import { BadRequestException, ForbiddenException } from '@nestjs/common';
 import {
   Injectable,
   ConflictException,
@@ -199,6 +199,29 @@ export class TenantsService {
       }
     }
 
+    if (dto.description !== undefined) tenant.description = dto.description?.trim() || null;
+    if (dto.activeParticipantsCount !== undefined) tenant.activeParticipantsCount = dto.activeParticipantsCount;
+    if (dto.activeTrainersCount !== undefined) tenant.activeTrainersCount = dto.activeTrainersCount;
+    if (dto.healthInsuranceRecognized !== undefined) tenant.healthInsuranceRecognized = dto.healthInsuranceRecognized;
+    if (dto.healthInsuranceDetails !== undefined) tenant.healthInsuranceDetails = dto.healthInsuranceDetails?.trim() || null;
+    if (dto.googleMapsUrl !== undefined) tenant.googleMapsUrl = dto.googleMapsUrl?.trim() || null;
+
+    if (tenant.googleMapsUrl) {
+      let url: URL;
+      try { url = new URL(tenant.googleMapsUrl); }
+      catch { throw new BadRequestException('Invalid Google Maps URL'); }
+      if (url.protocol !== 'https:' || !['google.com', 'www.google.com', 'maps.google.com', 'maps.app.goo.gl'].includes(url.hostname.toLowerCase()) || url.username || url.password) {
+        throw new BadRequestException('Invalid Google Maps URL');
+      }
+    }
+    if (dto.healthInsuranceRecognized !== undefined || dto.healthInsuranceDetails !== undefined) {
+      if (tenant.healthInsuranceRecognized !== true) {
+        if (dto.healthInsuranceDetails != null && dto.healthInsuranceDetails.trim()) throw new BadRequestException('Insurance details require recognition');
+        tenant.healthInsuranceDetails = null;
+      } else if (!tenant.healthInsuranceDetails?.trim()) {
+        throw new BadRequestException('Health insurance details required');
+      }
+    }
     return this.tenantsRepository.save(tenant);
   }
 

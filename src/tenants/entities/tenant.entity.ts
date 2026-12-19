@@ -77,6 +77,25 @@ export class Tenant {
   })
   logoUrl?: string;
 
+  @Column({ name: 'description', type: 'text', nullable: true })
+  description!: string | null;
+
+  @Column({ name: 'active_participants_count', type: 'integer', nullable: true })
+  activeParticipantsCount!: number | null;
+
+  @Column({ name: 'active_trainers_count', type: 'integer', nullable: true })
+  activeTrainersCount!: number | null;
+
+  @Column({ name: 'health_insurance_recognized', type: 'boolean', nullable: true })
+  healthInsuranceRecognized!: boolean | null;
+
+  @Column({ name: 'health_insurance_details', type: 'text', nullable: true })
+  healthInsuranceDetails!: string | null;
+
+  @Column({ name: 'google_maps_url', type: 'text', nullable: true })
+  googleMapsUrl!: string | null;
+
+
   @Column({
     name: 'onboarding_status',
     type: 'varchar',
