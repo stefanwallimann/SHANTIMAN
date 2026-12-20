@@ -55,6 +55,18 @@ export class Course {
   })
   color?: string;
 
+  @Column({ name: 'course_contents', type: 'text', array: true, default: () => "'{}'::text[]" })
+  courseContents!: string[];
+
+  @Column({ name: 'participant_focus', type: 'text', array: true, default: () => "'{}'::text[]" })
+  participantFocus!: string[];
+
+  @Column({ name: 'course_type', length: 32, default: 'UNLIMITED' })
+  courseType!: string;
+
+  @Column({ name: 'is_published', default: false })
+  isPublished!: boolean;
+
   @Column({
     name: 'is_active',
     default: true,

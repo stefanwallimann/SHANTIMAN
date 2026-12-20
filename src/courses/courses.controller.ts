@@ -4,6 +4,7 @@ import {
   Get,
   Param,
   Post,
+  Patch,
   UseGuards,
 } from '@nestjs/common';
 
@@ -12,6 +13,7 @@ import { CoursesService }
 
 import { CreateCourseDto }
   from './dto/create-course.dto.js';
+import { UpdateCourseDto } from './dto/update-course.dto.js';
 
 import { JwtAuthGuard }
   from '../auth/guards/jwt-auth.guard.js';
@@ -64,6 +66,17 @@ export class CoursesController {
       id,
       tenantId,
     );
+  }
+
+  @UseGuards(JwtAuthGuard, PermissionsGuard)
+  @Permissions('courses.update')
+  @Patch(':id')
+  async update(
+    @Param('id') id: string,
+    @TenantId() tenantId: string,
+    @Body() dto: UpdateCourseDto,
+  ) {
+    return this.coursesService.update(id, tenantId, dto);
   }
 
   @UseGuards(
