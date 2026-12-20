@@ -8,6 +8,7 @@ import {
   Param,
   Req,
   UnauthorizedException,
+  BadRequestException,
   UseGuards,
 } from '@nestjs/common';
 
@@ -104,6 +105,35 @@ export class TenantsController {
       id,
       dto.isActive,
     );
+  }
+
+  // MVP-F1: Own studio only. The tenant id comes from the verified JWT.
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles('BUSINESS_OWNER')
+  @Get('me')
+  async findMyStudio(
+    @Req() req: { user?: { tenantId?: string | null } },
+  ) {
+    const tenantId = req.user?.tenantId;
+    if (!tenantId) throw new UnauthorizedException();
+    return this.tenantsService.findOne(tenantId);
+  }
+
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles('BUSINESS_OWNER')
+  @Patch('me')
+  async updateMyStudio(
+    @Req() req: { user?: { tenantId?: string | null } },
+    @Body() dto: UpdateTenantDto,
+  ) {
+    const tenantId = req.user?.tenantId;
+    if (!tenantId) throw new UnauthorizedException();
+    // Reject forbidden fields even when validation strips unknown properties.
+    const forbidden = ['isActive', 'onboardingStatus'];
+    if (forbidden.some(key => Object.prototype.hasOwnProperty.call(dto, key))) {
+      throw new BadRequestException('Studio activation and approval cannot be changed here');
+    }
+    return this.tenantsService.update(tenantId, dto);
   }
 
   @UseGuards(
