@@ -1,4 +1,6 @@
 import { Module } from '@nestjs/common';
+import { TypeOrmModule } from '@nestjs/typeorm';
+import { Tenant } from '../tenants/entities/tenant.entity.js';
 
 import { UsersModule }
   from '../users/users.module.js';
@@ -29,6 +31,7 @@ import { MemberPortalService }
 
 @Module({
   imports: [
+    TypeOrmModule.forFeature([Tenant]),
     UsersModule,
     MembershipsModule,
     BookingsModule,

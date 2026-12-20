@@ -1,3 +1,7 @@
+import { InjectRepository } from '@nestjs/typeorm';
+import { Repository } from 'typeorm';
+import { Tenant } from '../tenants/entities/tenant.entity.js';
+
 import {
   Injectable,
   NotFoundException,
@@ -29,6 +33,9 @@ import { WaitlistsService }
 export class MemberPortalService {
 
   constructor(
+    @InjectRepository(Tenant)
+    private readonly tenantsRepository: Repository<Tenant>,
+
     private readonly usersService:
       UsersService,
 
@@ -50,6 +57,25 @@ export class MemberPortalService {
     private readonly courseSessionsService:
       CourseSessionsService,
   ) {}
+
+  async getStudio(tenantId: string) {
+    if (!tenantId) {
+      throw new BadRequestException('Missing tenant context');
+    }
+
+    const tenant = await this.tenantsRepository.findOne({
+      where: {
+        id: tenantId,
+        isActive: true,
+      },
+    });
+
+    if (!tenant) {
+      throw new NotFoundException('Studio not found');
+    }
+
+    return { name: tenant.name };
+  }
 
   async getProfile(
     userId: string,

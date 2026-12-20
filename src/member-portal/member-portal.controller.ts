@@ -35,6 +35,11 @@ export class MemberPortalController {
       MemberPortalService,
   ) {}
 
+  @Get('studio')
+  getStudio(@TenantId() tenantId: string) {
+    return this.memberPortalService.getStudio(tenantId);
+  }
+
   @Get('profile')
   getProfile(
     @UserId() userId: string,
