@@ -1,10 +1,13 @@
+import { UpdateProfileDto } from './dto/update-profile.dto.js';
 import {
   Body,
   Controller,
   Get,
+  Patch,
   Post,
   Req,
   UseGuards,
+  UnauthorizedException,
 } from '@nestjs/common';
 
 import { UsersService } from './users.service.js';
@@ -46,6 +49,17 @@ export class UsersController {
     return this.usersService.findById(
       req.user.userId,
     );
+  }
+
+  @UseGuards(JwtAuthGuard)
+  @Patch('me')
+  async updateMe(
+    @Req() req: { user?: { userId?: string } },
+    @Body() dto: UpdateProfileDto,
+  ) {
+    const userId = req.user?.userId;
+    if (!userId) throw new UnauthorizedException();
+    return this.usersService.updateMyProfile(userId, dto);
   }
 
   @Post()
