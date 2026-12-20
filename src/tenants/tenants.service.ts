@@ -53,7 +53,66 @@ export class TenantsService {
   ) {}
 
   async findAll() {
-    return this.tenantsRepository.find();
+    const tenants = await this.tenantsRepository.find();
+
+    if (tenants.length === 0) {
+      return [];
+    }
+
+    const tenantIds = tenants.map(tenant => tenant.id);
+
+    const owners: Array<{
+      tenantId: string;
+      id: string;
+      username: string | null;
+      email: string;
+    }> = await this.dataSource.query(
+      `
+      SELECT DISTINCT
+        tur.tenant_id AS "tenantId",
+        u.id,
+        u.username,
+        u.email
+      FROM tenant_user_roles tur
+      INNER JOIN tenant_users tu
+        ON tu.tenant_id = tur.tenant_id
+       AND tu.user_id = tur.user_id
+      INNER JOIN roles r
+        ON r.id = tur.role_id
+      INNER JOIN users u
+        ON u.id = tur.user_id
+      WHERE r.name = 'BUSINESS_OWNER'
+        AND tur.tenant_id = ANY($1::uuid[])
+      ORDER BY "tenantId", u.email
+      `,
+      [tenantIds],
+    );
+
+    const ownersByTenant = new Map<
+      string,
+      Array<{
+        id: string;
+        username: string | null;
+        email: string;
+      }>
+    >();
+
+    for (const owner of owners) {
+      const list = ownersByTenant.get(owner.tenantId) ?? [];
+
+      list.push({
+        id: owner.id,
+        username: owner.username,
+        email: owner.email,
+      });
+
+      ownersByTenant.set(owner.tenantId, list);
+    }
+
+    return tenants.map(tenant => ({
+      ...tenant,
+      businessOwners: ownersByTenant.get(tenant.id) ?? [],
+    }));
   }
 
   async create(dto: CreateTenantDto) {
