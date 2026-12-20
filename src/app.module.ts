@@ -3,9 +3,7 @@ import { InvitationDeliveryOutbox } from './tenants/entities/invitation-delivery
 import { TenantInvitation } from './tenants/entities/tenant-invitation.entity.js';
 import { Module } from '@nestjs/common';
 
-import {
-  ScheduleModule,
-} from '@nestjs/schedule';
+import { ScheduleModule } from '@nestjs/schedule';
 import { ConfigModule } from '@nestjs/config';
 import { TypeOrmModule } from '@nestjs/typeorm';
 
@@ -29,20 +27,17 @@ import { TenantUser } from './tenants/entities/tenant-user.entity.js';
 import { TenantUserRole } from './tenants/entities/tenant-user-role.entity.js';
 
 import { Course } from './courses/entities/course.entity.js';
+import { CourseScheduleEntry } from './courses/entities/course-schedule-entry.entity.js';
 import { CourseSession } from './course-sessions/entities/course-session.entity.js';
 import { Booking } from './bookings/entities/booking.entity.js';
 
-import { MembershipProduct }
-  from './memberships/entities/membership-product.entity.js';
+import { MembershipProduct } from './memberships/entities/membership-product.entity.js';
 
-import { Membership }
-  from './memberships/entities/membership.entity.js';
+import { Membership } from './memberships/entities/membership.entity.js';
 
-import { MembershipTransaction }
-  from './memberships/entities/membership-transaction.entity.js';
+import { MembershipTransaction } from './memberships/entities/membership-transaction.entity.js';
 
-import { Attendance }
-  from './attendances/entities/attendance.entity.js';
+import { Attendance } from './attendances/entities/attendance.entity.js';
 
 import { UsersModule } from './users/users.module.js';
 import { AuthModule } from './auth/auth.module.js';
@@ -53,64 +48,39 @@ import { CoursesModule } from './courses/courses.module.js';
 import { CourseSessionsModule } from './course-sessions/course-sessions.module.js';
 import { BookingsModule } from './bookings/bookings.module.js';
 
-import { MembershipProductsModule }
-  from './membership-products/membership-products.module.js';
+import { MembershipProductsModule } from './membership-products/membership-products.module.js';
 
-import { MembershipsModule }
-  from './memberships/memberships.module.js';
+import { MembershipsModule } from './memberships/memberships.module.js';
 
 import { RemindersModule } from './reminders/reminders.module.js';
-import {
-  Notification,
-} from './notifications/entities/notification.entity.js';
+import { Notification } from './notifications/entities/notification.entity.js';
 
-import {
-  RegistrationRequest,
-} from './registration/entities/registration-request.entity.js';
+import { RegistrationRequest } from './registration/entities/registration-request.entity.js';
 
-import {
-  EmailVerification,
-} from './email-verifications/entities/email-verification.entity.js';
+import { EmailVerification } from './email-verifications/entities/email-verification.entity.js';
 
-import {
-  PasswordReset,
-} from './password-resets/entities/password-reset.entity.js';
+import { PasswordReset } from './password-resets/entities/password-reset.entity.js';
 
-import {
-  AuditLog,
-} from './audit/entities/audit-log.entity.js';
+import { AuditLog } from './audit/entities/audit-log.entity.js';
 
 import { NotificationsModule } from './notifications/notifications.module.js';
 import { WaitlistsModule } from './waitlists/waitlists.module.js';
 
-import { MemberPortalModule }
-  from './member-portal/member-portal.module.js';
+import { MemberPortalModule } from './member-portal/member-portal.module.js';
 
-import { AttendancesModule }
-  from './attendances/attendances.module.js';
+import { AttendancesModule } from './attendances/attendances.module.js';
 
-import { RegistrationModule }
-  from './registration/registration.module.js';
+import { RegistrationModule } from './registration/registration.module.js';
 
-import {
-  EmailVerificationsModule,
-} from './email-verifications/email-verifications.module.js';
+import { EmailVerificationsModule } from './email-verifications/email-verifications.module.js';
 
-import {
-  PasswordResetsModule,
-} from './password-resets/password-resets.module.js';
+import { PasswordResetsModule } from './password-resets/password-resets.module.js';
 
-import {
-  AuditModule,
-} from './audit/audit.module.js';
+import { AuditModule } from './audit/audit.module.js';
 
-import {
-  GdprModule,
-} from './gdpr/gdpr.module.js';
+import { GdprModule } from './gdpr/gdpr.module.js';
 
-import {
-  BillingModule,
-} from './billing/billing.module.js';
+import { BillingModule } from './billing/billing.module.js';
 
 @Module({
   imports: [
@@ -156,6 +126,7 @@ import {
         InvitationDeliveryOutbox,
 
         Course,
+        CourseScheduleEntry,
         CourseSession,
         Booking,
 
@@ -196,12 +167,8 @@ import {
     MemberPortalModule,
   ],
 
-  controllers: [
-    AppController,
-  ],
+  controllers: [AppController],
 
-  providers: [
-    AppService,
-  ],
+  providers: [AppService],
 })
 export class AppModule {}

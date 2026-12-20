@@ -55,10 +55,20 @@ export class Course {
   })
   color?: string;
 
-  @Column({ name: 'course_contents', type: 'text', array: true, default: () => "'{}'::text[]" })
+  @Column({
+    name: 'course_contents',
+    type: 'text',
+    array: true,
+    default: () => "'{}'::text[]",
+  })
   courseContents!: string[];
 
-  @Column({ name: 'participant_focus', type: 'text', array: true, default: () => "'{}'::text[]" })
+  @Column({
+    name: 'participant_focus',
+    type: 'text',
+    array: true,
+    default: () => "'{}'::text[]",
+  })
   participantFocus!: string[];
 
   @Column({ name: 'course_type', length: 32, default: 'UNLIMITED' })
@@ -66,6 +76,24 @@ export class Course {
 
   @Column({ name: 'is_published', default: false })
   isPublished!: boolean;
+
+  @Column({ name: 'start_date', type: 'date', nullable: true })
+  startDate!: string | null;
+
+  @Column({ name: 'end_date', type: 'date', nullable: true })
+  endDate!: string | null;
+
+  @Column({ name: 'execution_date', type: 'date', nullable: true })
+  executionDate!: string | null;
+
+  @Column({ name: 'weekdays', type: 'smallint', array: true, nullable: true })
+  weekdays!: number[] | null;
+
+  @Column({ name: 'start_time', type: 'time', nullable: true })
+  startTime!: string | null;
+
+  @Column({ name: 'end_time', type: 'time', nullable: true })
+  endTime!: string | null;
 
   @Column({
     name: 'is_active',
