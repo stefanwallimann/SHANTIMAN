@@ -24,6 +24,13 @@ export class CourseSession {
   courseId!: string;
 
   @Column({
+    name: 'schedule_entry_id',
+    type: 'uuid',
+    nullable: true,
+  })
+  scheduleEntryId!: string | null;
+
+  @Column({
     name: 'location_id',
     type: 'uuid',
   })
