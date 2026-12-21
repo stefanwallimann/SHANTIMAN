@@ -44,10 +44,6 @@ import { AuthModule } from './auth/auth.module.js';
 
 import { TenantsModule } from './tenants/tenants.module.js';
 
-import { CoursesModule } from './courses/courses.module.js';
-import { CourseSessionsModule } from './course-sessions/course-sessions.module.js';
-import { BookingsModule } from './bookings/bookings.module.js';
-
 import { MembershipProductsModule } from './membership-products/membership-products.module.js';
 
 import { MembershipsModule } from './memberships/memberships.module.js';
@@ -64,11 +60,7 @@ import { PasswordReset } from './password-resets/entities/password-reset.entity.
 import { AuditLog } from './audit/entities/audit-log.entity.js';
 
 import { NotificationsModule } from './notifications/notifications.module.js';
-import { WaitlistsModule } from './waitlists/waitlists.module.js';
-
 import { MemberPortalModule } from './member-portal/member-portal.module.js';
-
-import { AttendancesModule } from './attendances/attendances.module.js';
 
 import { RegistrationModule } from './registration/registration.module.js';
 
@@ -147,15 +139,10 @@ import { BillingModule } from './billing/billing.module.js';
     AuthModule,
     TenantsModule,
 
-    CoursesModule,
-    CourseSessionsModule,
-    BookingsModule,
 
     MembershipProductsModule,
     MembershipsModule,
 
-    AttendancesModule,
-    WaitlistsModule,
     NotificationsModule,
     RemindersModule,
     RegistrationModule,

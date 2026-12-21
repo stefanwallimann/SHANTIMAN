@@ -8,26 +8,14 @@ import {
   BadRequestException,
 } from '@nestjs/common';
 
-import { CourseSessionsService }
-  from '../course-sessions/course-sessions.service.js';
-
 import { UsersService }
   from '../users/users.service.js';
 
 import { MembershipsService }
   from '../memberships/memberships.service.js';
 
-import { BookingsService }
-  from '../bookings/bookings.service.js';
-
 import { NotificationsService }
   from '../notifications/notifications.service.js';
-
-import { AttendancesService }
-  from '../attendances/attendances.service.js';
-
-import { WaitlistsService }
-  from '../waitlists/waitlists.service.js';
 
 @Injectable()
 export class MemberPortalService {
@@ -42,20 +30,9 @@ export class MemberPortalService {
     private readonly membershipsService:
       MembershipsService,
 
-    private readonly bookingsService:
-      BookingsService,
-
     private readonly notificationsService:
       NotificationsService,
 
-    private readonly attendancesService:
-      AttendancesService,
-
-    private readonly waitlistsService:
-      WaitlistsService,
-
-    private readonly courseSessionsService:
-      CourseSessionsService,
   ) {}
 
   async getStudio(tenantId: string) {
@@ -95,15 +72,7 @@ export class MemberPortalService {
     );
   }
 
-  async getBookings(
-    tenantId: string,
-    userId: string,
-  ) {
-    return this.bookingsService.findByUser(
-      tenantId,
-      userId,
-    );
-  }
+
 
   async getNotifications(
     tenantId: string,
@@ -116,107 +85,17 @@ export class MemberPortalService {
       );
   }
 
-  async getAttendances(
-    tenantId: string,
-    userId: string,
-  ) {
-    return this.attendancesService
-      .findByUser(
-        tenantId,
-        userId,
-      );
-  }
 
-  private async validateSession(
-    sessionId: string,
-    tenantId: string,
-  ) {
-    if (!sessionId || !tenantId) {
-      throw new BadRequestException(
-        'Missing session or tenant context',
-      );
-    }
 
-    const session =
-      await this.courseSessionsService.findOne(
-        sessionId,
-        tenantId,
-      );
 
-    if (!session) {
-      throw new NotFoundException(
-        'Session not found',
-      );
-    }
 
-    return session;
-  }
 
-  async createBooking(
-    dto: any,
-    tenantId: string,
-    userId: string,
-  ) {
-    await this.validateSession(
-      dto?.sessionId,
-      tenantId,
-    );
 
-    return this.bookingsService.create(
-      dto,
-      tenantId,
-      userId,
-    );
-  }
 
-  async cancelBooking(
-    bookingId: string,
-    tenantId: string,
-    userId: string,
-  ) {
-    return this.bookingsService.cancelOwn(
-      bookingId,
-      tenantId,
-      userId,
-    );
-  }
 
-  async getWaitlist(
-    tenantId: string,
-    userId: string,
-  ) {
-    return this.waitlistsService.findByUser(
-      tenantId,
-      userId,
-    );
-  }
 
-  async joinWaitlist(
-    dto: { sessionId: string },
-    tenantId: string,
-    userId: string,
-  ) {
-    await this.validateSession(
-      dto?.sessionId,
-      tenantId,
-    );
 
-    return this.waitlistsService.createOwn(
-      dto.sessionId,
-      tenantId,
-      userId,
-    );
-  }
 
-  async leaveWaitlist(
-    id: string,
-    tenantId: string,
-    userId: string,
-  ) {
-    return this.waitlistsService.removeOwn(
-      id,
-      tenantId,
-      userId,
-    );
-  }
+
+
 }

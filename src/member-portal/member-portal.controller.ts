@@ -2,10 +2,6 @@ import {
   Controller,
   Get,
   UseGuards,
-  Post,
-  Delete,
-  Body,
-  Param,
 } from '@nestjs/common';
 
 import { JwtAuthGuard }
@@ -19,12 +15,6 @@ import { TenantId }
 
 import { MemberPortalService }
   from './member-portal.service.js';
-
-import { CreateBookingDto }
-  from '../bookings/dto/create-booking.dto.js';
-
-import { CreateWaitlistDto }
-  from '../waitlists/dto/create-waitlist.dto.js';
 
 @Controller('me')
 @UseGuards(JwtAuthGuard)
@@ -60,17 +50,6 @@ export class MemberPortalController {
     );
   }
 
-  @Get('bookings')
-  getBookings(
-    @TenantId() tenantId: string,
-    @UserId() userId: string,
-  ) {
-    return this.memberPortalService.getBookings(
-      tenantId,
-      userId,
-    );
-  }
-
   @Get('notifications')
   getNotifications(
     @TenantId() tenantId: string,
@@ -83,103 +62,5 @@ export class MemberPortalController {
       );
   }
 
-  @Get('attendances')
-  getAttendances(
-    @TenantId() tenantId: string,
-    @UserId() userId: string,
-  ) {
-    return this.memberPortalService
-      .getAttendances(
-        tenantId,
-        userId,
-      );
-  }
 
-  @Post('bookings')
-  createBooking(
-    @Body()
-    dto: CreateBookingDto,
-
-    @TenantId()
-    tenantId: string,
-
-    @UserId()
-    userId: string,
-  ) {
-    return this.memberPortalService
-      .createBooking(
-        dto,
-        tenantId,
-        userId,
-      );
-  }
-
-  @Delete('bookings/:id')
-  cancelBooking(
-    @Param('id')
-    bookingId: string,
-
-    @TenantId()
-    tenantId: string,
-
-    @UserId()
-    userId: string,
-  ) {
-    return this.memberPortalService
-      .cancelBooking(
-        bookingId,
-        tenantId,
-        userId,
-      );
-  }
-
-  @Get('waitlist')
-  getWaitlist(
-    @TenantId() tenantId: string,
-    @UserId() userId: string,
-  ) {
-    return this.memberPortalService
-      .getWaitlist(
-        tenantId,
-        userId,
-      );
-  }
-
-  @Post('waitlist')
-  joinWaitlist(
-    @Body()
-    dto: CreateWaitlistDto,
-
-    @TenantId()
-    tenantId: string,
-
-    @UserId()
-    userId: string,
-  ) {
-    return this.memberPortalService
-      .joinWaitlist(
-        dto,
-        tenantId,
-        userId,
-      );
-  }
-
-  @Delete('waitlist/:id')
-  leaveWaitlist(
-    @Param('id')
-    id: string,
-
-    @TenantId()
-    tenantId: string,
-
-    @UserId()
-    userId: string,
-  ) {
-    return this.memberPortalService
-      .leaveWaitlist(
-        id,
-        tenantId,
-        userId,
-      );
-  }
 }
