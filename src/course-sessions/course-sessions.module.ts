@@ -1,5 +1,8 @@
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
+import { Course } from '../courses/entities/course.entity.js';
+import { TenantStaff } from '../tenants/entities/tenant-staff.entity.js';
+import { TenantLocation } from '../tenants/entities/tenant-location.entity.js';
 
 import {
   CourseSession,
@@ -17,6 +20,9 @@ import {
   imports: [
     TypeOrmModule.forFeature([
       CourseSession,
+      Course,
+      TenantStaff,
+      TenantLocation,
     ]),
   ],
 
