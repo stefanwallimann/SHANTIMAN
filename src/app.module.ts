@@ -26,10 +26,6 @@ import { TenantStaff } from './tenants/entities/tenant-staff.entity.js';
 import { TenantUser } from './tenants/entities/tenant-user.entity.js';
 import { TenantUserRole } from './tenants/entities/tenant-user-role.entity.js';
 
-import { Course } from './courses/entities/course.entity.js';
-import { CourseScheduleEntry } from './courses/entities/course-schedule-entry.entity.js';
-import { CourseSession } from './course-sessions/entities/course-session.entity.js';
-import { Booking } from './bookings/entities/booking.entity.js';
 
 import { MembershipProduct } from './memberships/entities/membership-product.entity.js';
 
@@ -37,7 +33,6 @@ import { Membership } from './memberships/entities/membership.entity.js';
 
 import { MembershipTransaction } from './memberships/entities/membership-transaction.entity.js';
 
-import { Attendance } from './attendances/entities/attendance.entity.js';
 
 import { UsersModule } from './users/users.module.js';
 import { AuthModule } from './auth/auth.module.js';
@@ -117,16 +112,11 @@ import { BillingModule } from './billing/billing.module.js';
         TenantInvitation,
         InvitationDeliveryOutbox,
 
-        Course,
-        CourseScheduleEntry,
-        CourseSession,
-        Booking,
 
         MembershipProduct,
         Membership,
         MembershipTransaction,
 
-        Attendance,
         Notification,
         RegistrationRequest,
         EmailVerification,
