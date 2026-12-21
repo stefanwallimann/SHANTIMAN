@@ -18,6 +18,13 @@ export class Course {
   tenantId!: string;
 
   @Column({
+    name: 'created_by_user_id',
+    type: 'uuid',
+    nullable: true,
+  })
+  createdByUserId!: string | null;
+
+  @Column({
     name: 'title',
     length: 255,
   })

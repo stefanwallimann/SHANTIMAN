@@ -221,7 +221,11 @@ export class CoursesService {
     return this.coursesRepository.save(course);
   }
 
-  async create(createCourseDto: CreateCourseDto, tenantId: string) {
+  async create(
+    createCourseDto: CreateCourseDto,
+    tenantId: string,
+    actorUserId: string,
+  ) {
     // Create a RECURRING course and its initial schedule in one transaction.
     if (createCourseDto.courseType === 'RECURRING') {
       const proposed = createCourseDto.scheduleEntries ?? [];
@@ -232,7 +236,7 @@ export class CoursesService {
           courseContents: createCourseDto.courseContents,
           participantFocus: createCourseDto.participantFocus,
           courseType: 'RECURRING', isPublished: createCourseDto.isPublished,
-          tenantId, startDate: createCourseDto.startDate ?? null,
+          tenantId, createdByUserId: actorUserId, startDate: createCourseDto.startDate ?? null,
           endDate: createCourseDto.endDate ?? null,
           executionDate: createCourseDto.executionDate ?? null,
           weekdays: createCourseDto.weekdays ?? null,
@@ -266,7 +270,7 @@ export class CoursesService {
           courseContents: createCourseDto.courseContents,
           participantFocus: createCourseDto.participantFocus,
           courseType: createCourseDto.courseType,
-          isPublished: false, tenantId,
+          isPublished: false, tenantId, createdByUserId: actorUserId,
           startDate: createCourseDto.startDate ?? null,
           endDate: createCourseDto.endDate ?? null,
           executionDate: createCourseDto.executionDate ?? null,
@@ -300,6 +304,7 @@ export class CoursesService {
         ? {}
         : { durationMinutes: createCourseDto.durationMinutes }),
       tenantId,
+      createdByUserId: actorUserId,
     });
 
     validateCoursePublication(course, createCourseDto.durationMinutes != null);

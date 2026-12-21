@@ -27,6 +27,9 @@ import { Permissions }
 import { TenantId }
   from '../auth/decorators/tenant-id.decorator.js';
 
+import { UserId }
+  from '../auth/decorators/user-id.decorator.js';
+
 @Controller('courses')
 export class CoursesController {
   constructor(
@@ -92,10 +95,14 @@ export class CoursesController {
 
     @TenantId()
     tenantId: string,
+
+    @UserId()
+    actorUserId: string,
   ) {
     return this.coursesService.create(
       createCourseDto,
       tenantId,
+      actorUserId,
     );
   }
 }

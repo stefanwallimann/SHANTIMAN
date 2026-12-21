@@ -6,6 +6,7 @@ import type { Course } from './entities/course.entity.js';
 import type { CreateCourseDto } from './dto/create-course.dto.js';
 
 const tenant = 'tenant-a';
+const actorUserId = 'test-course-creator';
 const otherTenant = 'tenant-b';
 const id = 'course-a';
 
@@ -119,19 +120,20 @@ describe('F6-C2-D: CoursesService repository isolation', () => {
   });
   it('creates incomplete draft and retains null schedule fields', async () => {
     const { repo, service } = fixture(null);
-    const result = await service.create(dto(), tenant);
+    const result = await service.create(dto(), tenant, actorUserId);
+    expect(result.createdByUserId).toBe(actorUserId);
     expect(result.startDate).toBeNull();
     expect(result.weekdays).toBeNull();
     expect(repo.save).toHaveBeenCalledTimes(1);
   });
   it('rejects published course with implicit default duration', async () => {
     const { repo, service } = fixture(null);
-    await expect(service.create(dto({ isPublished: true, weekdays: [1], startTime: '10:05' }), tenant)).rejects.toThrow(BadRequestException);
+    await expect(service.create(dto({ isPublished: true, weekdays: [1], startTime: '10:05' }), tenant, actorUserId)).rejects.toThrow(BadRequestException);
     expect(repo.save).not.toHaveBeenCalled();
   });
   it('saves explicit schedule on new course', async () => {
     const { repo, service } = fixture(null);
-    const result = await service.create(dto({ startDate: '2027-01-01', weekdays: [1, 3], startTime: '18:15', durationMinutes: 75 }), tenant);
+    const result = await service.create(dto({ startDate: '2027-01-01', weekdays: [1, 3], startTime: '18:15', durationMinutes: 75 }), tenant, actorUserId);
     expect(result.weekdays).toEqual([1, 3]);
     expect(result.durationMinutes).toBe(75);
     expect(repo.save).toHaveBeenCalledTimes(1);
