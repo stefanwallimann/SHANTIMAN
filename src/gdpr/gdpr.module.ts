@@ -30,13 +30,7 @@ import {
   Membership,
 } from '../memberships/entities/membership.entity.js';
 
-import {
-  Booking,
-} from '../bookings/entities/booking.entity.js';
 
-import {
-  Attendance,
-} from '../attendances/entities/attendance.entity.js';
 
 import {
   Notification,
@@ -54,8 +48,6 @@ import {
     TypeOrmModule.forFeature([
       User,
       Membership,
-      Booking,
-      Attendance,
       Notification,
       AuditLog,
     ]),
