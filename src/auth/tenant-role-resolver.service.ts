@@ -58,6 +58,8 @@ export class TenantRoleResolverService {
       ),
     ];
 
+    const assignedRoleIds = new Set(roleIds);
+
     const roles = await this.roles.find({
       where: {
         id: In(roleIds),
@@ -75,8 +77,36 @@ export class TenantRoleResolverService {
       'GUEST_MEMBER',
     ]);
 
+    const hasStaffMembership = roles.some(
+      role =>
+        assignedRoleIds.has(role.id) &&
+        role.name === 'STAFF_MEMBER' &&
+        role.isSystemRole === true &&
+        role.tenantId === null,
+    );
+
     const tenantRoles = roles.filter(
-      role => allowedTenantRoles.has(role.name),
+      role => {
+        if (!assignedRoleIds.has(role.id)) {
+          return false;
+        }
+
+        if (role.isSystemRole === true) {
+          return (
+            role.tenantId === null &&
+            allowedTenantRoles.has(role.name)
+          );
+        }
+
+        if (role.isSystemRole === false) {
+          return (
+            role.tenantId === tenantId &&
+            hasStaffMembership
+          );
+        }
+
+        return false;
+      },
     );
 
     const permissions = [

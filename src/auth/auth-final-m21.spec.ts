@@ -22,8 +22,8 @@ describe('M2.1 Resolver Security', () => {
   it('excludes SUPER_ADMIN', async () => {
     assignments.find.mockResolvedValue([{ roleId: '1' }, { roleId: '2' }]);
     roles.find.mockResolvedValue([
-      { name: 'SUPER_ADMIN', permissions: [{ name: 'platform.manage' }] },
-      { name: 'STAFF_MEMBER', permissions: [{ name: 'courses.read' }] },
+      { id: '1', name: 'SUPER_ADMIN', isSystemRole: true, tenantId: null, permissions: [{ name: 'platform.manage' }] },
+      { id: '2', name: 'STAFF_MEMBER', isSystemRole: true, tenantId: null, permissions: [{ name: 'courses.read' }] },
     ]);
     const result = await resolver.resolve('tenant-1', 'user-1');
     expect(result.roles).toEqual(['STAFF_MEMBER']);
@@ -33,7 +33,7 @@ describe('M2.1 Resolver Security', () => {
   it('excludes unknown roles', async () => {
     assignments.find.mockResolvedValue([{ roleId: '1' }]);
     roles.find.mockResolvedValue([
-      { name: 'PLATFORM_OPERATOR', permissions: [{ name: 'platform.manage' }] },
+      { id: '1', name: 'PLATFORM_OPERATOR', isSystemRole: true, tenantId: null, permissions: [{ name: 'platform.manage' }] },
     ]);
     const result = await resolver.resolve('tenant-1', 'user-1');
     expect(result.roles).toEqual([]);
@@ -43,7 +43,7 @@ describe('M2.1 Resolver Security', () => {
   it('uses tenant and user scope', async () => {
     assignments.find.mockResolvedValue([{ roleId: '1' }]);
     roles.find.mockResolvedValue([
-      { name: 'MEMBER', permissions: [{ name: 'courses.read' }] },
+      { id: '1', name: 'MEMBER', isSystemRole: true, tenantId: null, permissions: [{ name: 'courses.read' }] },
     ]);
     await resolver.resolve('tenant-1', 'user-1');
     expect(assignments.find).toHaveBeenCalledWith({
@@ -52,10 +52,10 @@ describe('M2.1 Resolver Security', () => {
   });
 
   it('removes duplicate permissions', async () => {
-    assignments.find.mockResolvedValue([{ roleId: '1' }, { roleId: '2' }]);
+    assignments.find.mockResolvedValue([{ roleId: '2' }, { roleId: '3' }]);
     roles.find.mockResolvedValue([
-      { name: 'STAFF_MEMBER', permissions: [{ name: 'courses.read' }] },
-      { name: 'TRAINER', permissions: [
+      { id: '2', name: 'STAFF_MEMBER', isSystemRole: true, tenantId: null, permissions: [{ name: 'courses.read' }] },
+      { id: '3', name: 'TRAINER', isSystemRole: true, tenantId: null, permissions: [
         { name: 'courses.read' }, { name: 'courses.write' },
       ] },
     ]);
