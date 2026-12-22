@@ -19,4 +19,11 @@ export class Permission {
     type: 'text',
   })
   description?: string;
+
+  @Column({
+    name: 'is_studio_delegable',
+    type: 'boolean',
+    default: false,
+  })
+  isStudioDelegable: boolean;
 }
