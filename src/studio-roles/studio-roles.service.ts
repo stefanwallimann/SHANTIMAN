@@ -217,4 +217,55 @@ export class StudioRolesService {
       throw error;
     }
   }
+
+  async remove(
+    tenantId: string,
+    actorUserId: string,
+    roleId: string,
+  ): Promise<void> {
+    const role = await this.findOne(
+      tenantId,
+      actorUserId,
+      roleId,
+    );
+
+    const assigned = await this.assignments.findOne({
+      where: {
+        tenantId,
+        roleId: role.id,
+      },
+    });
+
+    if (assigned) {
+      throw new ConflictException(
+        'Studio role is still assigned',
+      );
+    }
+
+    try {
+      const result = await this.roles.delete({
+        id: role.id,
+        tenantId,
+        isSystemRole: false,
+      });
+
+      if (result.affected !== 1) {
+        throw new NotFoundException(
+          'Studio role not found',
+        );
+      }
+    } catch (error: unknown) {
+      const driverError = (
+        error as { driverError?: { code?: string } }
+      )?.driverError;
+
+      if (driverError?.code === '23503') {
+        throw new ConflictException(
+          'Studio role is still referenced',
+        );
+      }
+
+      throw error;
+    }
+  }
 }
