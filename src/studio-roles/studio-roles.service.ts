@@ -228,6 +228,36 @@ export class StudioRolesService {
     }
   }
 
+  async getPermissions(
+    tenantId: string,
+    actorUserId: string,
+    roleId: string,
+  ): Promise<Permission[]> {
+    await this.assertBusinessOwner(
+      tenantId,
+      actorUserId,
+    );
+
+    const role = await this.roles.findOne({
+      where: {
+        id: roleId,
+        tenantId,
+        isSystemRole: false,
+      },
+      relations: {
+        permissions: true,
+      },
+    });
+
+    if (!role) {
+      throw new NotFoundException(
+        'Studio role not found',
+      );
+    }
+
+    return role.permissions ?? [];
+  }
+
   async remove(
     tenantId: string,
     actorUserId: string,
