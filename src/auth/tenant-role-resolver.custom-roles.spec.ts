@@ -32,7 +32,10 @@ describe('M3-P1 Custom Studio Role Security', () => {
     isSystemRole: false,
     tenantId: 'tenant-a',
     permissions: [
-      { name: 'users.read' },
+      {
+        name: 'users.read',
+        isStudioDelegable: true,
+      },
     ],
   };
 
@@ -278,6 +281,90 @@ describe('M3-P1 Custom Studio Role Security', () => {
 
     expect(result.roles).toEqual(['STAFF_MEMBER']);
     expect(result.permissions).toEqual([]);
+  });
+
+  it('rejects non-delegable custom permissions', async () => {
+    assignments.find.mockResolvedValue([
+      { roleId: 'staff-role' },
+      { roleId: 'custom-role' },
+    ]);
+
+    roles.find.mockResolvedValue([
+      staff,
+      {
+        ...customRole,
+        permissions: [
+          {
+            name: 'roles.manage',
+            isStudioDelegable: false,
+          },
+        ],
+      },
+    ]);
+
+    const result = await resolver.resolve(
+      tenantId,
+      userId,
+    );
+
+    expect(result.permissions).not.toContain(
+      'roles.manage',
+    );
+  });
+
+  it('accepts explicitly delegable permissions', async () => {
+    assignments.find.mockResolvedValue([
+      { roleId: 'staff-role' },
+      { roleId: 'custom-role' },
+    ]);
+
+    roles.find.mockResolvedValue([
+      staff,
+      {
+        ...customRole,
+        permissions: [
+          {
+            name: 'users.read',
+            isStudioDelegable: true,
+          },
+        ],
+      },
+    ]);
+
+    const result = await resolver.resolve(
+      tenantId,
+      userId,
+    );
+
+    expect(result.permissions).toContain(
+      'users.read',
+    );
+  });
+
+  it('rejects permissions without delegation flag', async () => {
+    assignments.find.mockResolvedValue([
+      { roleId: 'staff-role' },
+      { roleId: 'custom-role' },
+    ]);
+
+    roles.find.mockResolvedValue([
+      staff,
+      {
+        ...customRole,
+        permissions: [
+          { name: 'users.read' },
+        ],
+      },
+    ]);
+
+    const result = await resolver.resolve(
+      tenantId,
+      userId,
+    );
+
+    expect(result.permissions).not.toContain(
+      'users.read',
+    );
   });
 
 });

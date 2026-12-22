@@ -112,10 +112,25 @@ export class TenantRoleResolverService {
     const permissions = [
       ...new Set(
         tenantRoles.flatMap(
-          role =>
-            role.permissions?.map(
-              permission => permission.name,
-            ) ?? [],
+          role => {
+            const rolePermissions =
+              role.permissions ?? [];
+
+            if (role.isSystemRole === true) {
+              return rolePermissions.map(
+                permission => permission.name,
+              );
+            }
+
+            return rolePermissions
+              .filter(
+                permission =>
+                  permission.isStudioDelegable === true,
+              )
+              .map(
+                permission => permission.name,
+              );
+          },
         ),
       ),
     ];
