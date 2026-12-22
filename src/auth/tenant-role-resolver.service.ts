@@ -69,7 +69,7 @@ export class TenantRoleResolverService {
 
     const allowedTenantRoles = new Set([
       'BUSINESS_OWNER',
-      'ADMIN',
+      'STAFF_MEMBER',
       'TRAINER',
       'MEMBER',
       'GUEST_MEMBER',

@@ -121,7 +121,7 @@ describe(
 
             roles: [
               {
-                name: 'ADMIN',
+                name: 'STAFF_MEMBER',
 
                 permissions: [
                   {

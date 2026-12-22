@@ -113,7 +113,7 @@ describe('TenantsController Security', () => {
 
   it('rejects ADMIN', () => {
     expect(authorized({
-      roles: ['ADMIN'],
+      roles: ['STAFF_MEMBER'],
       permissions: ['settings.manage'],
     })).toBe(false);
   });

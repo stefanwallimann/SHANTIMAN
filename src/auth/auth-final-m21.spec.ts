@@ -23,10 +23,10 @@ describe('M2.1 Resolver Security', () => {
     assignments.find.mockResolvedValue([{ roleId: '1' }, { roleId: '2' }]);
     roles.find.mockResolvedValue([
       { name: 'SUPER_ADMIN', permissions: [{ name: 'platform.manage' }] },
-      { name: 'ADMIN', permissions: [{ name: 'courses.read' }] },
+      { name: 'STAFF_MEMBER', permissions: [{ name: 'courses.read' }] },
     ]);
     const result = await resolver.resolve('tenant-1', 'user-1');
-    expect(result.roles).toEqual(['ADMIN']);
+    expect(result.roles).toEqual(['STAFF_MEMBER']);
     expect(result.permissions).toEqual(['courses.read']);
   });
 
@@ -54,7 +54,7 @@ describe('M2.1 Resolver Security', () => {
   it('removes duplicate permissions', async () => {
     assignments.find.mockResolvedValue([{ roleId: '1' }, { roleId: '2' }]);
     roles.find.mockResolvedValue([
-      { name: 'ADMIN', permissions: [{ name: 'courses.read' }] },
+      { name: 'STAFF_MEMBER', permissions: [{ name: 'courses.read' }] },
       { name: 'TRAINER', permissions: [
         { name: 'courses.read' }, { name: 'courses.write' },
       ] },

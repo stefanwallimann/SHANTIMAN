@@ -23,7 +23,7 @@ async function seed() {
 
   const roles = [
     'SUPER_ADMIN',
-    'ADMIN',
+    'STAFF_MEMBER',
     'TRAINER',
     'MEMBER',
   ];
