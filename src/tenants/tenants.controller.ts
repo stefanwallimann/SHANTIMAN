@@ -193,17 +193,4 @@ export class TenantsController {
     return this.tenantsService.findLocations(id);
   }
 
-  @UseGuards(
-    JwtAuthGuard,
-    RolesGuard,
-    PermissionsGuard,
-  )
-  @Roles('SUPER_ADMIN')
-  @Permissions('settings.manage')
-  @Get(':id/staff')
-  async findStaff(
-    @Param('id') id: string,
-  ) {
-    return this.tenantsService.findStaff(id);
-  }
 }
