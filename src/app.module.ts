@@ -69,8 +69,12 @@ import { GdprModule } from './gdpr/gdpr.module.js';
 
 import { BillingModule } from './billing/billing.module.js';
 
+import { StudioRolesModule }
+  from './studio-roles/studio-roles.module.js';
+
 @Module({
   imports: [
+    StudioRolesModule,
     TenantRegistrationModule,
 
     ScheduleModule.forRoot(),
