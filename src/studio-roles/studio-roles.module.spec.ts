@@ -9,6 +9,7 @@ import 'reflect-metadata';
 
 import { Test } from '@nestjs/testing';
 import { getRepositoryToken } from '@nestjs/typeorm';
+import { DataSource } from 'typeorm';
 
 import { MODULE_METADATA } from '@nestjs/common/constants';
 
@@ -76,6 +77,10 @@ describe('M3-P1 StudioRolesModule DI', () => {
     const module = await Test.createTestingModule({
       providers: [
         StudioRolesService,
+        {
+          provide: DataSource,
+          useValue: { transaction: vi.fn() },
+        },
         {
           provide: getRepositoryToken(Role),
           useValue: roles,

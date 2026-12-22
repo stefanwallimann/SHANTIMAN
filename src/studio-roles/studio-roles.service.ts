@@ -12,6 +12,7 @@ import {
 import {
   Repository,
   IsNull,
+  DataSource,
 } from 'typeorm';
 
 import {
@@ -45,6 +46,8 @@ export class StudioRolesService {
     @InjectRepository(Permission)
     private readonly permissions:
       Repository<Permission>,
+
+    private readonly dataSource: DataSource,
   ) {}
 
   async assertBusinessOwner(

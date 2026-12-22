@@ -20,6 +20,7 @@ describe('M3-P1 StudioRolesService Security', () => {
   let roles: any;
   let assignments: any;
   let permissions: any;
+  let dataSource: any;
 
   const tenantId = 'tenant-a';
   const actorUserId = 'owner-1';
@@ -39,6 +40,8 @@ describe('M3-P1 StudioRolesService Security', () => {
       save: vi.fn(),
     };
 
+    dataSource = { transaction: vi.fn() };
+
     permissions = { findOne: vi.fn(), find: vi.fn() };
 
     assignments = {
@@ -56,6 +59,7 @@ describe('M3-P1 StudioRolesService Security', () => {
       roles,
       assignments,
       permissions,
+      dataSource,
     );
   });
 

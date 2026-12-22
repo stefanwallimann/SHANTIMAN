@@ -11,6 +11,7 @@ describe('StudioRoles read/update security', () => {
   let roles: any;
   let assignments: any;
   let permissions: any;
+  let dataSource: any;
 
   const tenantId = 'tenant-a';
   const actorId = 'owner-1';
@@ -21,6 +22,8 @@ describe('StudioRoles read/update security', () => {
       findOne: vi.fn(),
       save: vi.fn(),
     };
+    dataSource = { transaction: vi.fn() };
+
     permissions = { findOne: vi.fn(), find: vi.fn() };
 
     assignments = { findOne: vi.fn() };
@@ -28,7 +31,7 @@ describe('StudioRoles read/update security', () => {
     roles.findOne.mockResolvedValue(ownerRole);
     assignments.findOne.mockResolvedValue({ roleId: 'owner-role' });
 
-    service = new StudioRolesService(roles, assignments, permissions);
+    service = new StudioRolesService(roles, assignments, permissions, dataSource);
   });
 
   it('reads own role', async () => {
