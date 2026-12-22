@@ -13,8 +13,22 @@ export class Role {
   @PrimaryGeneratedColumn('uuid')
   id: string;
 
-  @Column({ type: 'varchar', unique: true })
+  @Column({ type: 'varchar' })
   name: string;
+
+  @Column({
+    name: 'tenant_id',
+    type: 'uuid',
+    nullable: true,
+  })
+  tenantId: string | null;
+
+  @Column({
+    name: 'is_system_role',
+    type: 'boolean',
+    default: true,
+  })
+  isSystemRole: boolean;
 
   @Column({
     nullable: true,
