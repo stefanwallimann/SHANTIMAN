@@ -21,6 +21,9 @@ import { StudioRolesService }
 import { Role }
   from '../roles/entities/role.entity.js';
 
+import { Permission }
+  from '../permissions/entities/permission.entity.js';
+
 import { TenantUserRole }
   from '../tenants/entities/tenant-user-role.entity.js';
 
@@ -76,6 +79,10 @@ describe('M3-P1 StudioRolesModule DI', () => {
         {
           provide: getRepositoryToken(Role),
           useValue: roles,
+        },
+        {
+          provide: getRepositoryToken(Permission),
+          useValue: { findOne: vi.fn(), find: vi.fn() },
         },
         {
           provide: getRepositoryToken(TenantUserRole),

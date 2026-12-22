@@ -10,6 +10,7 @@ describe('StudioRoles remove security', () => {
   let service: StudioRolesService;
   let roles: any;
   let assignments: any;
+  let permissions: any;
 
   const tenantId = 'tenant-a';
   const actorId = 'owner-1';
@@ -28,6 +29,8 @@ describe('StudioRoles remove security', () => {
       delete: vi.fn().mockResolvedValue({ affected: 1 }),
     };
 
+    permissions = { findOne: vi.fn(), find: vi.fn() };
+
     assignments = {
       findOne: vi.fn(),
     };
@@ -40,7 +43,7 @@ describe('StudioRoles remove security', () => {
       .mockResolvedValueOnce({ roleId: 'owner-role' })
       .mockResolvedValueOnce(null);
 
-    service = new StudioRolesService(roles, assignments);
+    service = new StudioRolesService(roles, assignments, permissions);
   });
 
   it('deletes an unassigned own role', async () => {

@@ -18,6 +18,9 @@ import {
   Role,
 } from '../roles/entities/role.entity.js';
 
+import { Permission }
+  from '../permissions/entities/permission.entity.js';
+
 import {
   TenantUserRole,
 } from '../tenants/entities/tenant-user-role.entity.js';
@@ -38,6 +41,10 @@ export class StudioRolesService {
     @InjectRepository(TenantUserRole)
     private readonly assignments:
       Repository<TenantUserRole>,
+
+    @InjectRepository(Permission)
+    private readonly permissions:
+      Repository<Permission>,
   ) {}
 
   async assertBusinessOwner(

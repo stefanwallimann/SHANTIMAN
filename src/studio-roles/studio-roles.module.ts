@@ -4,6 +4,9 @@ import { TypeOrmModule } from '@nestjs/typeorm';
 import { Role }
   from '../roles/entities/role.entity.js';
 
+import { Permission }
+  from '../permissions/entities/permission.entity.js';
+
 import { TenantUserRole }
   from '../tenants/entities/tenant-user-role.entity.js';
 
@@ -15,6 +18,7 @@ import { StudioRolesService }
     TypeOrmModule.forFeature([
       Role,
       TenantUserRole,
+      Permission,
     ]),
   ],
 
