@@ -22,6 +22,9 @@ import {
 import { JwtAuthGuard }
   from '../auth/guards/jwt-auth.guard.js';
 
+import { TenantContextGuard }
+  from '../auth/guards/tenant-context.guard.js';
+
 import { PermissionsGuard }
   from '../auth/guards/permissions.guard.js';
 
@@ -34,6 +37,7 @@ import { TenantId }
 @Controller('memberships')
 @UseGuards(
   JwtAuthGuard,
+  TenantContextGuard,
   PermissionsGuard,
 )
 export class MembershipsController {
