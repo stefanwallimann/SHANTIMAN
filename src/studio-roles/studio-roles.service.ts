@@ -2,6 +2,7 @@ import {
   Injectable,
   ForbiddenException,
   ConflictException,
+  NotFoundException,
 } from '@nestjs/common';
 
 import {
@@ -24,6 +25,8 @@ import {
 import {
   CreateStudioRoleDto,
 } from './dto/create-studio-role.dto.js';
+
+import { UpdateStudioRoleDto } from './dto/update-studio-role.dto.js';
 
 @Injectable()
 export class StudioRolesService {
@@ -139,6 +142,71 @@ export class StudioRolesService {
             code?: string;
           };
         })?.driverError;
+
+      if (driverError?.code === '23505') {
+        throw new ConflictException(
+          'Studio role already exists',
+        );
+      }
+
+      throw error;
+    }
+  }
+
+  async findOne(
+    tenantId: string,
+    actorUserId: string,
+    roleId: string,
+  ): Promise<Role> {
+    await this.assertBusinessOwner(tenantId, actorUserId);
+
+    const role = await this.roles.findOne({
+      where: {
+        id: roleId,
+        tenantId,
+        isSystemRole: false,
+      },
+    });
+
+    if (!role) {
+      throw new NotFoundException('Studio role not found');
+    }
+
+    return role;
+  }
+
+  async update(
+    tenantId: string,
+    actorUserId: string,
+    roleId: string,
+    dto: UpdateStudioRoleDto,
+  ): Promise<Role> {
+    const role = await this.findOne(
+      tenantId,
+      actorUserId,
+      roleId,
+    );
+
+    if (dto.name !== undefined) {
+      const name = dto.name.trim();
+
+      if (!name) {
+        throw new ConflictException('Role name required');
+      }
+
+      role.name = name;
+    }
+
+    if (dto.description !== undefined) {
+      role.description = dto.description;
+    }
+
+    try {
+      return await this.roles.save(role);
+    } catch (error: unknown) {
+      const driverError = (
+        error as { driverError?: { code?: string } }
+      )?.driverError;
 
       if (driverError?.code === '23505') {
         throw new ConflictException(
