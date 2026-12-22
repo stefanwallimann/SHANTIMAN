@@ -46,7 +46,7 @@ export class MembershipsController {
       MembershipsService,
   ) {}
 
-  @Permissions('settings.manage')
+  @Permissions('memberships.read')
   @Get()
   async findAll(
     @TenantId()
@@ -90,7 +90,7 @@ export class MembershipsController {
     );
   }
 
-  @Permissions('settings.manage')
+  @Permissions('memberships.transactions.read')
   @Get(':id/transactions')
   async findTransactions(
 
@@ -108,7 +108,7 @@ export class MembershipsController {
   }
 
 
-  @Permissions('settings.manage')
+  @Permissions('memberships.read')
   @Get(':id')
   async findOne(
     @Param('id')
@@ -124,7 +124,7 @@ export class MembershipsController {
   }
 
 
-  @Permissions('settings.manage')
+  @Permissions('memberships.adjust_credits')
   @Post(':id/adjust-credits')
   async adjustCredits(
 
@@ -152,7 +152,7 @@ export class MembershipsController {
   }
 
 
-  @Permissions('settings.manage')
+  @Permissions('memberships.create')
   @Post()
   async create(
     @Body(
