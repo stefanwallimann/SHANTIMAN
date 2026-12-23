@@ -70,6 +70,8 @@ import { TenantRoleResolverService } from './tenant-role-resolver.service.js';
     PermissionsGuard,
   ],
 
+  exports: [TenantRoleResolverService],
+
   controllers: [
     AuthController,
   ],
