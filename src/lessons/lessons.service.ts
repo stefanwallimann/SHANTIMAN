@@ -1,10 +1,11 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import { Injectable, NotFoundException, ForbiddenException } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository, DataSource, In } from 'typeorm';
 
 import { Lesson } from './entities/lesson.entity.js';
 import { CoursesService } from '../courses/courses.service.js';
+import { LessonAttendanceService } from './lesson-attendance.service.js';
 import { CreateLessonDto } from './dto/create-lesson.dto.js';
 import { UpdateLessonDto } from './dto/update-lesson.dto.js';
 import { generateWeeklyLessonDates } from './lesson-recurrence.utils.js';
@@ -17,6 +18,7 @@ export class LessonsService {
     private readonly lessons: Repository<Lesson>,
     private readonly coursesService: CoursesService,
     private readonly dataSource: DataSource,
+    private readonly attendanceService: LessonAttendanceService,
   ) {}
 
   async create(
@@ -122,9 +124,18 @@ export class LessonsService {
     actorUserId: string,
     nextStatus: LessonStatus,
   ): Promise<Lesson> {
-    const course = await this.coursesService.assertCanManageCourse(
-      tenantId, courseId, actorUserId,
-    );
+    let course;
+    try {
+      course = await this.coursesService.assertCanManageCourse(
+        tenantId, courseId, actorUserId,
+      );
+    } catch (error) {
+      if (!(error instanceof ForbiddenException)) throw error;
+      await this.attendanceService.assertCanRecordAttendance(
+        tenantId, courseId, lessonId, actorUserId,
+      );
+      course = await this.coursesService.findOne(tenantId, courseId);
+    }
 
     const lesson = await this.findOne(tenantId, courseId, lessonId);
 

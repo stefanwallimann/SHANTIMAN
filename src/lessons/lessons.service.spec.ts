@@ -1,3 +1,4 @@
+import { ForbiddenException } from '@nestjs/common';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { Repository, DataSource } from 'typeorm';
 
@@ -19,6 +20,7 @@ describe('LessonsService', () => {
     find: ReturnType<typeof vi.fn>;
     findOne: ReturnType<typeof vi.fn>;
   };
+  let attendanceService: { assertCanRecordAttendance: ReturnType<typeof vi.fn> };
   let coursesService: {
     assertCanManageCourse: ReturnType<typeof vi.fn>;
     findOne: ReturnType<typeof vi.fn>;
@@ -47,10 +49,12 @@ describe('LessonsService', () => {
       transaction: vi.fn(async callback => callback(manager)),
     };
 
+    attendanceService = { assertCanRecordAttendance: vi.fn().mockResolvedValue(undefined) };
     service = new LessonsService(
       repository as unknown as Repository<Lesson>,
       coursesService as unknown as CoursesService,
       dataSource as unknown as DataSource,
+      attendanceService as any,
     );
   });
 
@@ -169,7 +173,7 @@ describe('LessonsService', () => {
 
   it("rejects unauthorized lesson update", async () => {
     coursesService.assertCanManageCourse.mockRejectedValue(
-      new Error("Course management not permitted"),
+      new ForbiddenException("Course management not permitted"),
     );
 
     await expect(
@@ -255,14 +259,38 @@ describe('LessonsService', () => {
   });
 
   it("rejects unauthorized lesson completion", async () => {
-    coursesService.assertCanManageCourse.mockRejectedValue(new Error("Course management not permitted"));
+    attendanceService.assertCanRecordAttendance.mockRejectedValue(new ForbiddenException("Course management not permitted"));
+    coursesService.assertCanManageCourse.mockRejectedValue(new ForbiddenException("Course management not permitted"));
     await expect(service.changeStatus(tenantId, courseId, "lesson-1", actorId, "COMPLETED")).rejects.toThrow("Course management not permitted");
     expect(repository.save).not.toHaveBeenCalled();
   });
 
   it("rejects unauthorized lesson reopening", async () => {
-    coursesService.assertCanManageCourse.mockRejectedValue(new Error("Course management not permitted"));
+    attendanceService.assertCanRecordAttendance.mockRejectedValue(new ForbiddenException("Course management not permitted"));
+    coursesService.assertCanManageCourse.mockRejectedValue(new ForbiddenException("Course management not permitted"));
     await expect(service.changeStatus(tenantId, courseId, "lesson-1", actorId, "SCHEDULED")).rejects.toThrow("Course management not permitted");
+    expect(repository.save).not.toHaveBeenCalled();
+  });
+
+  it("allows authorized trainer to complete lesson", async () => {
+    repository.findOne.mockResolvedValue({ status: "SCHEDULED" });
+    const result = await service.changeStatus(tenantId, courseId, "lesson-1", actorId, "COMPLETED");
+    expect(result.status).toBe("COMPLETED");
+    expect(coursesService.assertCanManageCourse).toHaveBeenCalledWith(tenantId, courseId, actorId);
+  });
+
+  it("allows assigned lesson trainer to complete lesson", async () => {
+    coursesService.assertCanManageCourse.mockRejectedValue(new ForbiddenException("Course management not permitted"));
+    repository.findOne.mockResolvedValue({ status: "SCHEDULED" });
+    const result = await service.changeStatus(tenantId, courseId, "lesson-1", actorId, "COMPLETED");
+    expect(result.status).toBe("COMPLETED");
+    expect(attendanceService.assertCanRecordAttendance).toHaveBeenCalledWith(tenantId, courseId, "lesson-1", actorId);
+  });
+
+  it("propagates non-authorization errors", async () => {
+    coursesService.assertCanManageCourse.mockRejectedValue(new Error("Database unavailable"));
+    await expect(service.changeStatus(tenantId, courseId, "lesson-1", actorId, "COMPLETED")).rejects.toThrow("Database unavailable");
+    expect(attendanceService.assertCanRecordAttendance).not.toHaveBeenCalled();
     expect(repository.save).not.toHaveBeenCalled();
   });
 
@@ -320,7 +348,7 @@ describe('LessonsService', () => {
 
   it("rejects unauthorized weekly series", async () => {
     coursesService.assertCanManageCourse.mockRejectedValue(
-      new Error("Course management not permitted"),
+      new ForbiddenException("Course management not permitted"),
     );
 
     await expect(
@@ -492,7 +520,7 @@ describe('LessonsService', () => {
 
   it("rejects unauthorized replacement", async () => {
     coursesService.assertCanManageCourse.mockRejectedValue(
-      new Error("Course management not permitted"),
+      new ForbiddenException("Course management not permitted"),
     );
 
     await expect(
