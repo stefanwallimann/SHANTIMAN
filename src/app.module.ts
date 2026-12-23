@@ -4,6 +4,7 @@ import { TenantInvitation } from './tenants/entities/tenant-invitation.entity.js
 import { Course } from './courses/entities/course.entity.js';
 import { Lesson } from './lessons/entities/lesson.entity.js';
 import { CourseTrainer } from './courses/entities/course-trainer.entity.js';
+import { CourseEnrollment } from './courses/entities/course-enrollment.entity.js';
 import { LessonTrainer } from './lessons/entities/lesson-trainer.entity.js';
 import { CoursesModule } from './courses/courses.module.js';
 import { LessonsModule } from './lessons/lessons.module.js';
@@ -109,6 +110,7 @@ import { StudioRolesModule }
         Course,
         Lesson,
         CourseTrainer,
+        CourseEnrollment,
         LessonTrainer,
         User,
         UserProfile,
