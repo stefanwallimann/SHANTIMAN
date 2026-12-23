@@ -10,6 +10,8 @@ import { LessonCheckin } from './lessons/entities/lesson-checkin.entity.js';
 import { LessonAttendance } from './lessons/entities/lesson-attendance.entity.js';
 import { CoursesModule } from './courses/courses.module.js';
 import { LessonsModule } from './lessons/lessons.module.js';
+import { CourseMessagesModule } from './course-messages/course-messages.module.js';
+import { CourseMessage } from './course-messages/entities/course-message.entity.js';
 import { Module } from '@nestjs/common';
 
 import { ScheduleModule } from '@nestjs/schedule';
@@ -86,6 +88,7 @@ import { StudioRolesModule }
     StudioRolesModule,
     CoursesModule,
     LessonsModule,
+    CourseMessagesModule,
     TenantRegistrationModule,
 
     ScheduleModule.forRoot(),
@@ -113,6 +116,7 @@ import { StudioRolesModule }
         Lesson,
         CourseTrainer,
         CourseEnrollment,
+        CourseMessage,
         LessonTrainer,
     LessonCheckin,
     LessonAttendance,
