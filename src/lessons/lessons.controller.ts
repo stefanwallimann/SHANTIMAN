@@ -4,6 +4,9 @@ import {
 } from '@nestjs/common';
 
 import { LessonsService } from './lessons.service.js';
+import { LessonCheckinService } from './lesson-checkin.service.js';
+import { LessonAttendanceService } from './lesson-attendance.service.js';
+import { RecordLessonAttendanceDto } from './dto/record-lesson-attendance.dto.js';
 import { CreateLessonDto } from './dto/create-lesson.dto.js';
 import { UpdateLessonDto } from './dto/update-lesson.dto.js';
 import { ChangeLessonStatusDto } from './dto/change-lesson-status.dto.js';
@@ -19,7 +22,11 @@ import { UserId } from '../auth/decorators/user-id.decorator.js';
 @Controller('courses/:courseId/lessons')
 @UseGuards(JwtAuthGuard, TenantContextGuard)
 export class LessonsController {
-  constructor(private readonly service: LessonsService) {}
+  constructor(
+    private readonly service: LessonsService,
+    private readonly checkinService: LessonCheckinService,
+    private readonly attendanceService: LessonAttendanceService,
+  ) {}
 
   @Post()
   create(
@@ -111,6 +118,54 @@ export class LessonsController {
     const { lessonIds, ...changes } = dto;
     return this.service.updateSelectedSeriesLessons(
       tenantId, courseId, actorId, groupId, lessonIds, changes,
+    );
+  }
+
+  @Post(":lessonId/checkin")
+  checkIn(
+    @TenantId() tenantId: string,
+    @Param("courseId") courseId: string,
+    @Param("lessonId") lessonId: string,
+    @UserId() userId: string,
+  ) {
+    return this.checkinService.checkIn(tenantId, courseId, lessonId, userId);
+  }
+
+  @Post(":lessonId/checkin/withdraw")
+  withdrawCheckin(
+    @TenantId() tenantId: string,
+    @Param("courseId") courseId: string,
+    @Param("lessonId") lessonId: string,
+    @UserId() userId: string,
+  ) {
+    return this.checkinService.withdrawCheckin(tenantId, courseId, lessonId, userId);
+  }
+
+  @Post(":lessonId/attendance/:userId")
+  recordAttendance(
+    @TenantId() tenantId: string,
+    @Param("courseId") courseId: string,
+    @Param("lessonId") lessonId: string,
+    @Param("userId") userId: string,
+    @UserId() actorId: string,
+    @Body() dto: RecordLessonAttendanceDto,
+  ) {
+    return this.attendanceService.recordAttendance(
+      tenantId, courseId, lessonId, userId, actorId, dto.status,
+    );
+  }
+
+  @Patch(":lessonId/attendance/:userId")
+  correctAttendance(
+    @TenantId() tenantId: string,
+    @Param("courseId") courseId: string,
+    @Param("lessonId") lessonId: string,
+    @Param("userId") userId: string,
+    @UserId() actorId: string,
+    @Body() dto: RecordLessonAttendanceDto,
+  ) {
+    return this.attendanceService.correctAttendance(
+      tenantId, courseId, lessonId, userId, actorId, dto.status,
     );
   }
 
