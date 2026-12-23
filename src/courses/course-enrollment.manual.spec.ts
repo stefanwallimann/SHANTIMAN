@@ -28,6 +28,9 @@ function setup(options: {
     where: vi.fn().mockReturnThis(),
     andWhere: vi.fn().mockReturnThis(),
     getOne: vi.fn().mockResolvedValue(options.enrollment ?? null),
+    update: vi.fn().mockReturnThis(),
+    set: vi.fn().mockReturnThis(),
+    execute: vi.fn().mockResolvedValue({ affected: 1 }),
   };
 
   const manager = {
@@ -79,7 +82,7 @@ function setup(options: {
     dataSource as any,
   );
 
-  return { service, repo, dataSource };
+  return { service, repo, dataSource, manager, query };
 }
 
 describe('CourseEnrollment manual operations', () => {
@@ -113,6 +116,21 @@ describe('CourseEnrollment manual operations', () => {
     await expect(
       service.addParticipant('tenant', 'course', 'user', 'owner'),
     ).rejects.toThrow('Course capacity reached');
+  });
+
+  it('rejects pending requests when manual admission fills capacity', async () => {
+    const { service, repo, query } = setup({ approved: 1, capacity: 2 });
+
+    const result = await service.addParticipant(
+      'tenant', 'course', 'user', 'owner',
+    );
+
+    expect(result.status).toBe('APPROVED');
+    expect(repo.save).toHaveBeenCalledOnce();
+    expect(query.update).toHaveBeenCalled();
+    expect(query.execute).toHaveBeenCalledOnce();
+
+    expect(repo.save).toHaveBeenCalledOnce();
   });
 
   it('allows explicit manual overbooking', async () => {

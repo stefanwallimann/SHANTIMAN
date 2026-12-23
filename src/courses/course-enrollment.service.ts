@@ -291,7 +291,7 @@ export class CourseEnrollmentService {
         throw new ConflictException('Course capacity reached');
       }
 
-      return repo.save(repo.create({
+      const saved = await repo.save(repo.create({
         tenantId,
         courseId,
         userId,
@@ -299,6 +299,23 @@ export class CourseEnrollmentService {
         decidedAt: new Date(),
         decidedByUserId: actorId,
       }));
+
+      if (approved + 1 >= course.defaultCapacity) {
+        await repo.createQueryBuilder()
+          .update(CourseEnrollment)
+          .set({
+            status: 'REJECTED',
+            decidedAt: new Date(),
+            decidedByUserId: actorId,
+            decisionReason: 'Course capacity reached',
+          })
+          .where("tenant_id = :tenantId", { tenantId })
+          .andWhere("course_id = :courseId", { courseId })
+          .andWhere("status = :status", { status: 'PENDING' })
+          .execute();
+      }
+
+      return saved;
     });
   }
 
