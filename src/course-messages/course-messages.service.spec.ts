@@ -169,3 +169,90 @@ describe('CourseMessages trainer assignments', () => {
     ).rejects.toThrow('Message update not permitted');
   });
 });
+
+describe('CourseMessages publication', () => {
+  function publicationSetup(
+    status: 'DRAFT' | 'PUBLISHED',
+    roles = ['BUSINESS_OWNER'],
+  ) {
+    const x = setup(roles);
+    x.message.status = status;
+    const qb: any = {
+      update: vi.fn().mockReturnThis(),
+      set: vi.fn().mockReturnThis(),
+      where: vi.fn().mockReturnThis(),
+      andWhere: vi.fn().mockReturnThis(),
+      execute: vi.fn().mockResolvedValue({ affected: 1 }),
+    };
+    x.repos.get(CourseMessage).createQueryBuilder =
+      vi.fn().mockReturnValue(qb);
+    return { ...x, qb };
+  }
+
+  it('publishes draft with timestamp', async () => {
+    const x = publicationSetup('DRAFT');
+    await x.service.publish('t', 'c', 'm', 'owner');
+    expect(x.qb.set).toHaveBeenCalledWith({
+      status: 'PUBLISHED',
+      publishedAt: expect.any(Date),
+    });
+  });
+
+  it('uses conditional update for repeated publish', async () => {
+    const x = publicationSetup('PUBLISHED');
+    await x.service.publish('t', 'c', 'm', 'owner');
+    expect(x.qb.andWhere).toHaveBeenCalledWith(
+      'status <> :target', { target: 'PUBLISHED' },
+    );
+  });
+
+  it('withdraws publication and clears timestamp', async () => {
+    const x = publicationSetup('PUBLISHED');
+    await x.service.withdrawPublication('t', 'c', 'm', 'owner');
+    expect(x.qb.set).toHaveBeenCalledWith({
+      status: 'DRAFT',
+      publishedAt: null,
+    });
+  });
+
+  it('uses conditional update for repeated withdrawal', async () => {
+    const x = publicationSetup('DRAFT');
+    await x.service.withdrawPublication('t', 'c', 'm', 'owner');
+    expect(x.qb.andWhere).toHaveBeenCalledWith(
+      'status <> :target', { target: 'DRAFT' },
+    );
+  });
+
+  it('sets new timestamp on republication', async () => {
+    const x = publicationSetup('DRAFT');
+    await x.service.publish('t', 'c', 'm', 'owner');
+    expect(x.qb.set).toHaveBeenCalledWith({
+      status: 'PUBLISHED',
+      publishedAt: expect.any(Date),
+    });
+  });
+
+  it('rejects unauthorized publication', async () => {
+    const x = publicationSetup('DRAFT', []);
+    await expect(x.service.publish('t', 'c', 'm', 'other'))
+      .rejects.toThrow('Message publication not permitted');
+    expect(x.qb.execute).not.toHaveBeenCalled();
+  });
+
+  it('uses tenant, course and status conditions', async () => {
+    const x = publicationSetup('DRAFT');
+    await x.service.publish('t', 'c', 'm', 'owner');
+    expect(x.qb.where).toHaveBeenCalledWith(
+      'id = :messageId', { messageId: 'm' },
+    );
+    expect(x.qb.andWhere).toHaveBeenCalledWith(
+      'tenant_id = :tenantId', { tenantId: 't' },
+    );
+    expect(x.qb.andWhere).toHaveBeenCalledWith(
+      'course_id = :courseId', { courseId: 'c' },
+    );
+    expect(x.qb.andWhere).toHaveBeenCalledWith(
+      'status <> :target', { target: 'PUBLISHED' },
+    );
+  });
+});

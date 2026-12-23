@@ -185,6 +185,54 @@ export class CourseMessagesService {
     await repo.remove(message);
   }
 
+  private async setPublicationStatus(
+    tenantId: string, courseId: string, messageId: string,
+    userId: string, publish: boolean,
+  ): Promise<CourseMessage> {
+    const repo = this.db.getRepository(CourseMessage);
+    const message = await repo.findOne({
+      where: { tenantId, courseId, id: messageId },
+    });
+    if (!message) throw new NotFoundException('Message not found');
+    if (!(await this.canManage(message, userId))) {
+      throw new ForbiddenException('Message publication not permitted');
+    }
+
+    const target = publish ? 'PUBLISHED' : 'DRAFT';
+
+    await repo.createQueryBuilder()
+      .update(CourseMessage)
+      .set({
+        status: target,
+        publishedAt: publish ? new Date() : null,
+      })
+      .where('id = :messageId', { messageId })
+      .andWhere('tenant_id = :tenantId', { tenantId })
+      .andWhere('course_id = :courseId', { courseId })
+      .andWhere('status <> :target', { target })
+      .execute();
+
+    return this.get(tenantId, courseId, messageId, userId);
+  }
+
+  async publish(
+    tenantId: string, courseId: string, messageId: string,
+    userId: string,
+  ): Promise<CourseMessage> {
+    return this.setPublicationStatus(
+      tenantId, courseId, messageId, userId, true,
+    );
+  }
+
+  async withdrawPublication(
+    tenantId: string, courseId: string, messageId: string,
+    userId: string,
+  ): Promise<CourseMessage> {
+    return this.setPublicationStatus(
+      tenantId, courseId, messageId, userId, false,
+    );
+  }
+
   private validate(subject: string, body: string): void {
     if (!subject?.trim() || !body?.trim() ||
         subject.length > 150 || body.length > 5000) {
