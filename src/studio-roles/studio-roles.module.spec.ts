@@ -52,14 +52,14 @@ describe('M3-P1 StudioRolesModule DI', () => {
     );
   });
 
-  it('does not expose HTTP controllers', () => {
+  it('registers the studio roles controller', () => {
     const controllers =
       Reflect.getMetadata(
         MODULE_METADATA.CONTROLLERS,
         StudioRolesModule,
       ) ?? [];
 
-    expect(controllers).toEqual([]);
+    expect(controllers).toHaveLength(1);
   });
 
   it('resolves service dependencies', async () => {

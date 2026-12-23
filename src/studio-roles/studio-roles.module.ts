@@ -10,6 +10,7 @@ import { Permission }
 import { TenantUserRole }
   from '../tenants/entities/tenant-user-role.entity.js';
 
+import { StudioRolesController } from './studio-roles.controller.js';
 import { StudioRolesService }
   from './studio-roles.service.js';
 
@@ -21,6 +22,8 @@ import { StudioRolesService }
       Permission,
     ]),
   ],
+
+  controllers: [StudioRolesController],
 
   providers: [
     StudioRolesService,
