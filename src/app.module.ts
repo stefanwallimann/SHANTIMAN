@@ -1,6 +1,10 @@
 import { TenantRegistrationModule } from './tenant-registration/tenant-registration.module.js';
 import { InvitationDeliveryOutbox } from './tenants/entities/invitation-delivery-outbox.entity.js';
 import { TenantInvitation } from './tenants/entities/tenant-invitation.entity.js';
+import { Course } from './courses/entities/course.entity.js';
+import { Lesson } from './lessons/entities/lesson.entity.js';
+import { CoursesModule } from './courses/courses.module.js';
+import { LessonsModule } from './lessons/lessons.module.js';
 import { Module } from '@nestjs/common';
 
 import { ScheduleModule } from '@nestjs/schedule';
@@ -75,6 +79,8 @@ import { StudioRolesModule }
 @Module({
   imports: [
     StudioRolesModule,
+    CoursesModule,
+    LessonsModule,
     TenantRegistrationModule,
 
     ScheduleModule.forRoot(),
@@ -98,6 +104,8 @@ import { StudioRolesModule }
       logging: true,
 
       entities: [
+        Course,
+        Lesson,
         User,
         UserProfile,
         Address,
