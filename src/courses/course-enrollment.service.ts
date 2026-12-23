@@ -4,6 +4,7 @@ import { Repository, DataSource } from 'typeorm';
 
 import { CourseEnrollment } from './entities/course-enrollment.entity.js';
 import { Course } from './entities/course.entity.js';
+import { TenantUser } from '../tenants/entities/tenant-user.entity.js';
 import { assertEnrollmentStatusTransition, EnrollmentStatus } from './course-enrollment-status.rules.js';
 import { CoursesService } from './courses.service.js';
 import { TenantRoleResolverService } from '../auth/tenant-role-resolver.service.js';
@@ -236,6 +237,100 @@ export class CourseEnrollmentService {
       enrollment.decidedAt = new Date();
       enrollment.decidedByUserId = actorId;
       enrollment.decisionReason = reason?.trim() || null;
+
+      return repo.save(enrollment);
+    });
+  }
+
+  async addParticipant(
+    tenantId: string,
+    courseId: string,
+    userId: string,
+    actorId: string,
+    allowOverbook = false,
+  ): Promise<CourseEnrollment> {
+    await this.assertCanDecide(tenantId, courseId, actorId);
+
+    return this.dataSource.transaction(async (manager) => {
+      const course = await manager.getRepository(Course)
+        .createQueryBuilder('course')
+        .setLock('pessimistic_write')
+        .where('course.id = :courseId', { courseId })
+        .andWhere('course.tenantId = :tenantId', { tenantId })
+        .getOne();
+
+      if (!course) throw new NotFoundException('Course not found');
+
+
+      const membership = await manager.getRepository(TenantUser).findOne({
+        where: { tenantId, userId },
+      });
+
+      if (membership === null) {
+        throw new ForbiddenException('User is not a studio member');
+      }
+
+      const repo = manager.getRepository(CourseEnrollment);
+
+      const existing = await repo.findOne({
+        where: [
+          { tenantId, courseId, userId, status: 'PENDING' },
+          { tenantId, courseId, userId, status: 'APPROVED' },
+        ],
+      });
+
+      if (existing) {
+        throw new ConflictException('Active enrollment already exists');
+      }
+
+      const approved = await repo.count({
+        where: { tenantId, courseId, status: 'APPROVED' },
+      });
+
+      if (approved >= course.defaultCapacity && !allowOverbook) {
+        throw new ConflictException('Course capacity reached');
+      }
+
+      return repo.save(repo.create({
+        tenantId,
+        courseId,
+        userId,
+        status: 'APPROVED',
+        decidedAt: new Date(),
+        decidedByUserId: actorId,
+      }));
+    });
+  }
+
+  async endEnrollment(
+    tenantId: string,
+    enrollmentId: string,
+    actorId: string,
+  ): Promise<CourseEnrollment> {
+    return this.dataSource.transaction(async (manager) => {
+      const repo = manager.getRepository(CourseEnrollment);
+
+      const enrollment = await repo.createQueryBuilder('enrollment')
+        .setLock('pessimistic_write')
+        .where('enrollment.id = :enrollmentId', { enrollmentId })
+        .andWhere('enrollment.tenantId = :tenantId', { tenantId })
+        .getOne();
+
+      if (!enrollment) {
+        throw new NotFoundException('Enrollment not found');
+      }
+
+      await this.assertCanDecide(
+        tenantId, enrollment.courseId, actorId,
+      );
+
+      assertEnrollmentStatusTransition(
+        enrollment.status as EnrollmentStatus, 'ENDED',
+      );
+
+      enrollment.status = 'ENDED';
+      enrollment.endedAt = new Date();
+      enrollment.endedByUserId = actorId;
 
       return repo.save(enrollment);
     });
