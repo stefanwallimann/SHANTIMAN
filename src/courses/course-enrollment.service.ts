@@ -336,4 +336,22 @@ export class CourseEnrollmentService {
     });
   }
 
+  async assertEnrollmentBelongsToCourse(
+    tenantId: string,
+    courseId: string,
+    enrollmentId: string,
+  ): Promise<void> {
+    const enrollment = await this.enrollments.findOne({
+      where: {
+        id: enrollmentId,
+        tenantId,
+        courseId,
+      },
+    });
+
+    if (!enrollment) {
+      throw new NotFoundException('Enrollment not found');
+    }
+  }
+
 }
