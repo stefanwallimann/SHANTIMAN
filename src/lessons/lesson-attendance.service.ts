@@ -77,6 +77,20 @@ export class LessonAttendanceService {
         [tenantId, `${lessonId}:${userId}`],
       );
 
+      const lesson = await manager.getRepository(Lesson).findOne({
+        where: { tenantId, courseId, id: lessonId },
+      });
+
+      if (!lesson) {
+        throw new NotFoundException("Lesson not found");
+      }
+
+      if (lesson.status !== "SCHEDULED") {
+        throw new BadRequestException(
+          "Attendance recording requires a scheduled lesson",
+        );
+      }
+
       const enrollment = await manager.getRepository(CourseEnrollment).findOne({
         where: { tenantId, courseId, userId, status: 'APPROVED' },
       });

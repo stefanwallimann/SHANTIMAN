@@ -28,6 +28,7 @@ function setup(options: {
   const manager = {
     query: vi.fn().mockResolvedValue([]),
     getRepository: vi.fn((entity) => {
+      if (entity.name === 'Lesson') return { findOne: vi.fn().mockResolvedValue({ id: 'l', status: 'SCHEDULED' }) };
       if (entity.name === 'CourseEnrollment') {
         return {
           findOne: vi.fn().mockResolvedValue(
@@ -107,6 +108,15 @@ describe('LessonAttendanceService', () => {
     await expect(
       service.assertCanRecordAttendance('t', 'c', 'l', 'member'),
     ).rejects.toThrow('Attendance management not permitted');
+  });
+
+  it('rejects recording attendance for completed lessons', async () => {
+    const { service, manager } = setup();
+    manager.getRepository = vi.fn((entity) => {
+      if (entity.name === 'Lesson') return { findOne: vi.fn().mockResolvedValue({ id: 'l', status: 'COMPLETED' }) };
+      return { findOne: vi.fn().mockResolvedValue(null) };
+    });
+    await expect(service.recordAttendance('t', 'c', 'l', 'u', 'owner', 'PRESENT')).rejects.toThrow('Attendance recording requires a scheduled lesson');
   });
 
   it('records attendance', async () => {
