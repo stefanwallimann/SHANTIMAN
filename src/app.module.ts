@@ -6,6 +6,8 @@ import { Lesson } from './lessons/entities/lesson.entity.js';
 import { CourseTrainer } from './courses/entities/course-trainer.entity.js';
 import { CourseEnrollment } from './courses/entities/course-enrollment.entity.js';
 import { LessonTrainer } from './lessons/entities/lesson-trainer.entity.js';
+import { LessonCheckin } from './lessons/entities/lesson-checkin.entity.js';
+import { LessonAttendance } from './lessons/entities/lesson-attendance.entity.js';
 import { CoursesModule } from './courses/courses.module.js';
 import { LessonsModule } from './lessons/lessons.module.js';
 import { Module } from '@nestjs/common';
@@ -112,6 +114,8 @@ import { StudioRolesModule }
         CourseTrainer,
         CourseEnrollment,
         LessonTrainer,
+    LessonCheckin,
+    LessonAttendance,
         User,
         UserProfile,
         Address,
