@@ -141,6 +141,21 @@ describe('CourseEnrollment manual operations', () => {
     expect(result.status).toBe('APPROVED');
   });
 
+  it('rejects pending requests after explicit overbooking', async () => {
+    const { service, query } = setup({
+      approved: 2,
+      capacity: 2,
+    });
+
+    const result = await service.addParticipant(
+      'tenant', 'course', 'user', 'owner', true,
+    );
+
+    expect(result.status).toBe('APPROVED');
+    expect(query.update).toHaveBeenCalled();
+    expect(query.execute).toHaveBeenCalledOnce();
+  });
+
   it('ends an APPROVED enrollment', async () => {
     const { service } = setup({
       enrollment: {
