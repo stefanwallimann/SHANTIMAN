@@ -254,6 +254,33 @@ describe('LessonsService', () => {
     ).rejects.toThrow("Invalid lesson status transition");
   });
 
+  it("rejects unauthorized lesson completion", async () => {
+    coursesService.assertCanManageCourse.mockRejectedValue(new Error("Course management not permitted"));
+    await expect(service.changeStatus(tenantId, courseId, "lesson-1", actorId, "COMPLETED")).rejects.toThrow("Course management not permitted");
+    expect(repository.save).not.toHaveBeenCalled();
+  });
+
+  it("rejects unauthorized lesson reopening", async () => {
+    coursesService.assertCanManageCourse.mockRejectedValue(new Error("Course management not permitted"));
+    await expect(service.changeStatus(tenantId, courseId, "lesson-1", actorId, "SCHEDULED")).rejects.toThrow("Course management not permitted");
+    expect(repository.save).not.toHaveBeenCalled();
+  });
+
+  it("preserves all completion metadata on reopening", async () => {
+    const completedAt = new Date("2027-03-01T10:00:00Z");
+    repository.findOne.mockResolvedValue({
+      status: "COMPLETED", completedAt, completedByUserId: "original-trainer",
+      completedLocation: "Studio A", completedDurationMinutes: 75, completedCapacity: 10,
+    });
+    const result = await service.changeStatus(tenantId, courseId, "lesson-1", actorId, "SCHEDULED");
+    expect(result.status).toBe("SCHEDULED");
+    expect(result.completedAt).toBe(completedAt);
+    expect(result.completedByUserId).toBe("original-trainer");
+    expect(result.completedLocation).toBe("Studio A");
+    expect(result.completedDurationMinutes).toBe(75);
+    expect(result.completedCapacity).toBe(10);
+  });
+
   it("creates weekly series with shared group", async () => {
     const lessons = await service.createWeeklySeries(
       tenantId, courseId, actorId,
