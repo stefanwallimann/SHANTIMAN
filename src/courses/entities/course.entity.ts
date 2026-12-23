@@ -32,7 +32,7 @@ export class Course {
   @Column({ type: 'varchar', length: 20, default: 'DRAFT' })
   status!: string;
 
-  @Column({ name: 'default_location', nullable: true })
+  @Column({ name: 'default_location', type: 'varchar', length: 255, nullable: true })
   defaultLocation!: string | null;
 
   @Column({ name: 'default_duration_minutes', type: 'integer' })

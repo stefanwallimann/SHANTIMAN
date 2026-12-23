@@ -23,7 +23,7 @@ export class Lesson {
   @Column({ name: 'starts_at', type: 'timestamptz' })
   startsAt!: Date;
 
-  @Column({ name: 'location_override', nullable: true })
+  @Column({ name: 'location_override', type: 'varchar', length: 255, nullable: true })
   locationOverride!: string | null;
 
   @Column({ name: 'duration_override_minutes', type: 'integer', nullable: true })
@@ -56,7 +56,7 @@ export class Lesson {
   @Column({ name: 'completed_by_user_id', type: 'uuid', nullable: true })
   completedByUserId!: string | null;
 
-  @Column({ name: 'completed_location', nullable: true })
+  @Column({ name: 'completed_location', type: 'varchar', length: 255, nullable: true })
   completedLocation!: string | null;
 
   @Column({ name: 'completed_duration_minutes', type: 'integer', nullable: true })

@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
 import { CoursesModule } from '../courses/courses.module.js';
+import { AuthModule } from '../auth/auth.module.js';
 import { LessonsService } from './lessons.service.js';
 import { LessonCheckinService } from './lesson-checkin.service.js';
 import { LessonAttendanceService } from './lesson-attendance.service.js';
@@ -14,6 +15,7 @@ import { LessonAttendance } from './entities/lesson-attendance.entity.js';
 @Module({
   imports: [
     CoursesModule,
+    AuthModule,
     TypeOrmModule.forFeature([Lesson, LessonTrainer, LessonCheckin, LessonAttendance]),
   ],
   controllers: [LessonsController],
