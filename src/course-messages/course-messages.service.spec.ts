@@ -256,3 +256,46 @@ describe('CourseMessages publication', () => {
     );
   });
 });
+
+describe('CourseMessages REST scope isolation', () => {
+  it.each([
+    ['course message through lesson scope', null, 'l'],
+    ['lesson message through course scope', 'l', null],
+    ['message from another lesson', 'l', 'other'],
+  ])('rejects %s', async (_name, actual, requested) => {
+    const x = setup(['BUSINESS_OWNER']);
+    x.message.lessonId = actual;
+    await expect(x.service.get('t','c','m','owner',requested))
+      .rejects.toThrow('Message not found');
+  });
+
+  it('rejects update through wrong lesson', async () => {
+    const x = setup(['BUSINESS_OWNER']);
+    x.message.lessonId = 'l';
+    await expect(x.service.update('t','c','m','owner',
+      {subject:'Changed'},'other'))
+      .rejects.toThrow('Message not found');
+  });
+
+  it('rejects delete through wrong lesson', async () => {
+    const x = setup(['BUSINESS_OWNER']);
+    x.message.lessonId = 'l';
+    await expect(x.service.remove('t','c','m','owner','other'))
+      .rejects.toThrow('Message not found');
+    expect(x.repos.get(CourseMessage).remove).not.toHaveBeenCalled();
+  });
+
+  it('rejects publish through wrong lesson', async () => {
+    const x = setup(['BUSINESS_OWNER']);
+    x.message.lessonId = 'l';
+    await expect(x.service.publish('t','c','m','owner','other'))
+      .rejects.toThrow('Message not found');
+  });
+
+  it('rejects withdrawal through wrong lesson', async () => {
+    const x = setup(['BUSINESS_OWNER']);
+    x.message.lessonId = 'l';
+    await expect(x.service.withdrawPublication('t','c','m','owner','other'))
+      .rejects.toThrow('Message not found');
+  });
+});

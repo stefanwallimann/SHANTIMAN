@@ -137,13 +137,23 @@ export class CourseMessagesService {
     return result;
   }
 
+  private assertMessageScope(
+    message: CourseMessage, lessonId: string | null,
+  ): void {
+    if (message.lessonId !== lessonId) {
+      throw new NotFoundException("Message not found");
+    }
+  }
+
   async get(
     tenantId: string, courseId: string, messageId: string,
     userId: string,
+    lessonId?: string | null,
   ): Promise<CourseMessage> {
     const message = await this.db.getRepository(CourseMessage).findOne({
       where: { tenantId, courseId, id: messageId },
     });
+    if (message && lessonId !== undefined) this.assertMessageScope(message, lessonId);
     if (!message || !(await this.canRead(message, userId))) {
       throw new NotFoundException('Message not found');
     }
@@ -153,12 +163,14 @@ export class CourseMessagesService {
   async update(
     tenantId: string, courseId: string, messageId: string,
     userId: string, dto: UpdateCourseMessageDto,
+    lessonId?: string | null,
   ): Promise<CourseMessage> {
     const repo = this.db.getRepository(CourseMessage);
     const message = await repo.findOne({
       where: { tenantId, courseId, id: messageId },
     });
     if (!message) throw new NotFoundException('Message not found');
+    if (lessonId !== undefined) this.assertMessageScope(message, lessonId);
     if (!(await this.canManage(message, userId))) {
       throw new ForbiddenException('Message update not permitted');
     }
@@ -173,12 +185,14 @@ export class CourseMessagesService {
   async remove(
     tenantId: string, courseId: string, messageId: string,
     userId: string,
+    lessonId?: string | null,
   ): Promise<void> {
     const repo = this.db.getRepository(CourseMessage);
     const message = await repo.findOne({
       where: { tenantId, courseId, id: messageId },
     });
     if (!message) throw new NotFoundException('Message not found');
+    if (lessonId !== undefined) this.assertMessageScope(message, lessonId);
     if (!(await this.canManage(message, userId))) {
       throw new ForbiddenException('Message deletion not permitted');
     }
@@ -188,12 +202,14 @@ export class CourseMessagesService {
   private async setPublicationStatus(
     tenantId: string, courseId: string, messageId: string,
     userId: string, publish: boolean,
+    lessonId?: string | null,
   ): Promise<CourseMessage> {
     const repo = this.db.getRepository(CourseMessage);
     const message = await repo.findOne({
       where: { tenantId, courseId, id: messageId },
     });
     if (!message) throw new NotFoundException('Message not found');
+    if (lessonId !== undefined) this.assertMessageScope(message, lessonId);
     if (!(await this.canManage(message, userId))) {
       throw new ForbiddenException('Message publication not permitted');
     }
@@ -209,27 +225,30 @@ export class CourseMessagesService {
       .where('id = :messageId', { messageId })
       .andWhere('tenant_id = :tenantId', { tenantId })
       .andWhere('course_id = :courseId', { courseId })
+      .andWhere('lesson_id IS NOT DISTINCT FROM :lessonId', { lessonId: lessonId ?? null })
       .andWhere('status <> :target', { target })
       .execute();
 
-    return this.get(tenantId, courseId, messageId, userId);
+    return this.get(tenantId, courseId, messageId, userId, lessonId);
   }
 
   async publish(
     tenantId: string, courseId: string, messageId: string,
     userId: string,
+    lessonId?: string | null,
   ): Promise<CourseMessage> {
     return this.setPublicationStatus(
-      tenantId, courseId, messageId, userId, true,
+      tenantId, courseId, messageId, userId, true, lessonId,
     );
   }
 
   async withdrawPublication(
     tenantId: string, courseId: string, messageId: string,
     userId: string,
+    lessonId?: string | null,
   ): Promise<CourseMessage> {
     return this.setPublicationStatus(
-      tenantId, courseId, messageId, userId, false,
+      tenantId, courseId, messageId, userId, false, lessonId,
     );
   }
 
