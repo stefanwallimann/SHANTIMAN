@@ -1,11 +1,13 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
+import { randomUUID } from 'node:crypto';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
+import { Repository, DataSource, In } from 'typeorm';
 
 import { Lesson } from './entities/lesson.entity.js';
 import { CoursesService } from '../courses/courses.service.js';
 import { CreateLessonDto } from './dto/create-lesson.dto.js';
 import { UpdateLessonDto } from './dto/update-lesson.dto.js';
+import { generateWeeklyLessonDates } from './lesson-recurrence.utils.js';
 import { assertLessonStatusTransition, LessonStatus } from './lesson-status.rules.js';
 
 @Injectable()
@@ -14,6 +16,7 @@ export class LessonsService {
     @InjectRepository(Lesson)
     private readonly lessons: Repository<Lesson>,
     private readonly coursesService: CoursesService,
+    private readonly dataSource: DataSource,
   ) {}
 
   async create(
@@ -105,6 +108,10 @@ export class LessonsService {
       }
     }
 
+    if (lesson.recurrenceGroupId) {
+      lesson.isRecurrenceException = true;
+    }
+
     return this.lessons.save(lesson);
   }
 
@@ -139,5 +146,197 @@ export class LessonsService {
 
     lesson.status = nextStatus;
     return this.lessons.save(lesson);
+  }
+
+  async createWeeklySeries(
+    tenantId: string,
+    courseId: string,
+    actorUserId: string,
+    dto: CreateLessonDto,
+    count: number,
+  ): Promise<Lesson[]> {
+    await this.coursesService.assertCanManageCourse(
+      tenantId, courseId, actorUserId,
+    );
+
+    return this.dataSource.transaction(async (manager) => {
+      const tenants: Array<{ timezone: string }> = await manager.query(
+        `SELECT timezone FROM tenants WHERE id = $1`,
+        [tenantId],
+      );
+
+      if (tenants.length !== 1) {
+        throw new NotFoundException("Studio not found");
+      }
+
+      const dates = generateWeeklyLessonDates(
+        new Date(dto.startsAt),
+        tenants[0].timezone,
+        count,
+      );
+
+      const groupId = randomUUID();
+
+      const lessons = dates.map(startsAt =>
+        manager.create(Lesson, {
+          tenantId,
+          courseId,
+          startsAt,
+          status: "DRAFT",
+          recurrenceGroupId: groupId,
+          isRecurrenceException: false,
+          locationOverride: dto.locationOverride ?? null,
+          durationOverrideMinutes: dto.durationOverrideMinutes ?? null,
+          capacityOverride: dto.capacityOverride ?? null,
+          minimumParticipantsOverride:
+            dto.minimumParticipantsOverride ?? null,
+          registrationDeadlineOverrideMinutes:
+            dto.registrationDeadlineOverrideMinutes ?? null,
+          cancellationDeadlineOverrideMinutes:
+            dto.cancellationDeadlineOverrideMinutes ?? null,
+        }),
+      );
+
+      return manager.save(Lesson, lessons);
+    });
+  }
+
+  async updateSeries(
+    tenantId: string,
+    courseId: string,
+    actorUserId: string,
+    recurrenceGroupId: string,
+    dto: UpdateLessonDto,
+  ): Promise<number> {
+    await this.coursesService.assertCanManageCourse(
+      tenantId, courseId, actorUserId,
+    );
+
+    const allowed = [
+      "locationOverride",
+      "durationOverrideMinutes",
+      "capacityOverride",
+      "minimumParticipantsOverride",
+      "registrationDeadlineOverrideMinutes",
+      "cancellationDeadlineOverrideMinutes",
+    ] as const;
+
+    const values: Record<string, unknown> = {};
+
+    for (const key of allowed) {
+      if (dto[key] !== undefined) {
+        values[key] = dto[key];
+      }
+    }
+
+    if (Object.keys(values).length === 0) {
+      return 0;
+    }
+
+    return this.dataSource.transaction(async manager => {
+      const result = await manager.update(
+        Lesson,
+        {
+          tenantId,
+          courseId,
+          recurrenceGroupId,
+          isRecurrenceException: false,
+          status: "DRAFT",
+        },
+        values,
+      );
+
+      return result.affected ?? 0;
+    });
+  }
+
+  async updateSelectedSeriesLessons(
+    tenantId: string,
+    courseId: string,
+    actorUserId: string,
+    recurrenceGroupId: string,
+    lessonIds: string[],
+    dto: UpdateLessonDto,
+  ): Promise<number> {
+    await this.coursesService.assertCanManageCourse(
+      tenantId, courseId, actorUserId,
+    );
+
+    if (lessonIds.length === 0) {
+      return 0;
+    }
+
+    const allowed = [
+      "locationOverride",
+      "durationOverrideMinutes",
+      "capacityOverride",
+      "minimumParticipantsOverride",
+      "registrationDeadlineOverrideMinutes",
+      "cancellationDeadlineOverrideMinutes",
+    ] as const;
+
+    const values: Record<string, unknown> = {};
+
+    for (const key of allowed) {
+      if (dto[key] !== undefined) {
+        values[key] = dto[key];
+      }
+    }
+
+    if (Object.keys(values).length === 0) {
+      return 0;
+    }
+
+    return this.dataSource.transaction(async manager => {
+      const result = await manager.update(
+        Lesson,
+        {
+          tenantId,
+          courseId,
+          recurrenceGroupId,
+          id: In(lessonIds),
+          isRecurrenceException: false,
+          status: "DRAFT",
+        },
+        values,
+      );
+
+      return result.affected ?? 0;
+    });
+  }
+
+  async createReplacementLesson(
+    tenantId: string,
+    courseId: string,
+    originalLessonId: string,
+    actorUserId: string,
+    dto: CreateLessonDto,
+  ): Promise<Lesson> {
+    await this.coursesService.assertCanManageCourse(
+      tenantId, courseId, actorUserId,
+    );
+
+    await this.findOne(tenantId, courseId, originalLessonId);
+
+    const replacement = this.lessons.create({
+      tenantId,
+      courseId,
+      status: "DRAFT",
+      startsAt: new Date(dto.startsAt),
+      replacementForLessonId: originalLessonId,
+      recurrenceGroupId: null,
+      isRecurrenceException: false,
+      locationOverride: dto.locationOverride ?? null,
+      durationOverrideMinutes: dto.durationOverrideMinutes ?? null,
+      capacityOverride: dto.capacityOverride ?? null,
+      minimumParticipantsOverride:
+        dto.minimumParticipantsOverride ?? null,
+      registrationDeadlineOverrideMinutes:
+        dto.registrationDeadlineOverrideMinutes ?? null,
+      cancellationDeadlineOverrideMinutes:
+        dto.cancellationDeadlineOverrideMinutes ?? null,
+    });
+
+    return this.lessons.save(replacement);
   }
 }

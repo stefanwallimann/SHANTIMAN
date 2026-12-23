@@ -7,6 +7,9 @@ import { LessonsService } from './lessons.service.js';
 import { CreateLessonDto } from './dto/create-lesson.dto.js';
 import { UpdateLessonDto } from './dto/update-lesson.dto.js';
 import { ChangeLessonStatusDto } from './dto/change-lesson-status.dto.js';
+import { CreateWeeklySeriesDto } from './dto/create-weekly-series.dto.js';
+import { UpdateLessonSeriesDto } from './dto/update-lesson-series.dto.js';
+import { UpdateSelectedLessonsDto } from './dto/update-selected-lessons.dto.js';
 
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard.js';
 import { TenantContextGuard } from '../auth/guards/tenant-context.guard.js';
@@ -68,6 +71,59 @@ export class LessonsController {
   ) {
     return this.service.changeStatus(
       tenantId, courseId, lessonId, actorId, dto.status,
+    );
+  }
+
+  @Post("series")
+  createWeeklySeries(
+    @TenantId() tenantId: string,
+    @Param("courseId") courseId: string,
+    @UserId() actorId: string,
+    @Body() dto: CreateWeeklySeriesDto,
+  ) {
+    const { count, ...lessonDto } = dto;
+    return this.service.createWeeklySeries(
+      tenantId, courseId, actorId, lessonDto, count,
+    );
+  }
+
+  @Patch("series/:groupId")
+  updateSeries(
+    @TenantId() tenantId: string,
+    @Param("courseId") courseId: string,
+    @UserId() actorId: string,
+    @Param("groupId") groupId: string,
+    @Body() dto: UpdateLessonSeriesDto,
+  ) {
+    return this.service.updateSeries(
+      tenantId, courseId, actorId, groupId, dto,
+    );
+  }
+
+  @Patch("series/:groupId/selected")
+  updateSelectedSeriesLessons(
+    @TenantId() tenantId: string,
+    @Param("courseId") courseId: string,
+    @UserId() actorId: string,
+    @Param("groupId") groupId: string,
+    @Body() dto: UpdateSelectedLessonsDto,
+  ) {
+    const { lessonIds, ...changes } = dto;
+    return this.service.updateSelectedSeriesLessons(
+      tenantId, courseId, actorId, groupId, lessonIds, changes,
+    );
+  }
+
+  @Post(":lessonId/replacement")
+  createReplacementLesson(
+    @TenantId() tenantId: string,
+    @Param("courseId") courseId: string,
+    @Param("lessonId") lessonId: string,
+    @UserId() actorId: string,
+    @Body() dto: CreateLessonDto,
+  ) {
+    return this.service.createReplacementLesson(
+      tenantId, courseId, lessonId, actorId, dto,
     );
   }
 }

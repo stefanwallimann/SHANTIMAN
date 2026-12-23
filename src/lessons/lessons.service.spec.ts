@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { Repository } from 'typeorm';
+import { Repository, DataSource } from 'typeorm';
 
 import { LessonsService } from './lessons.service.js';
 import { Lesson } from './entities/lesson.entity.js';
@@ -11,6 +11,8 @@ describe('LessonsService', () => {
   const actorId = 'user-1';
 
   let service: LessonsService;
+  let dataSource: { transaction: ReturnType<typeof vi.fn> };
+  let manager: { query: ReturnType<typeof vi.fn>; create: ReturnType<typeof vi.fn>; save: ReturnType<typeof vi.fn>; update: ReturnType<typeof vi.fn> };
   let repository: {
     create: ReturnType<typeof vi.fn>;
     save: ReturnType<typeof vi.fn>;
@@ -35,9 +37,20 @@ describe('LessonsService', () => {
       findOne: vi.fn().mockResolvedValue({ id: courseId }),
     };
 
+    manager = {
+      query: vi.fn().mockResolvedValue([{ timezone: "Europe/Zurich" }]),
+      create: vi.fn((_entity, values) => values),
+      save: vi.fn(async (_entity, values) => values),
+      update: vi.fn().mockResolvedValue({ affected: 2 }),
+    };
+    dataSource = {
+      transaction: vi.fn(async callback => callback(manager)),
+    };
+
     service = new LessonsService(
       repository as unknown as Repository<Lesson>,
       coursesService as unknown as CoursesService,
+      dataSource as unknown as DataSource,
     );
   });
 
@@ -239,5 +252,229 @@ describe('LessonsService', () => {
         tenantId, courseId, "lesson-1", actorId, "CANCELLED",
       ),
     ).rejects.toThrow("Invalid lesson status transition");
+  });
+
+  it("creates weekly series with shared group", async () => {
+    const lessons = await service.createWeeklySeries(
+      tenantId, courseId, actorId,
+      { startsAt: "2027-03-22T17:00:00Z" }, 3,
+    );
+
+    expect(lessons).toHaveLength(3);
+    expect(new Set(lessons.map(l => l.recurrenceGroupId)).size).toBe(1);
+    expect(lessons.every(l => l.status === "DRAFT")).toBe(true);
+  });
+
+  it("creates weekly series across DST", async () => {
+    const lessons = await service.createWeeklySeries(
+      tenantId, courseId, actorId,
+      { startsAt: "2027-03-22T17:00:00Z" }, 3,
+    );
+
+    expect(lessons.map(l => l.startsAt.toISOString())).toEqual([
+      "2027-03-22T17:00:00.000Z",
+      "2027-03-29T16:00:00.000Z",
+      "2027-04-05T16:00:00.000Z",
+    ]);
+  });
+
+  it("rejects weekly series for missing studio", async () => {
+    manager.query.mockResolvedValueOnce([]);
+
+    await expect(
+      service.createWeeklySeries(
+        tenantId, courseId, actorId,
+        { startsAt: "2027-03-22T17:00:00Z" }, 3,
+      ),
+    ).rejects.toThrow("Studio not found");
+
+    expect(manager.save).not.toHaveBeenCalled();
+  });
+
+  it("rejects unauthorized weekly series", async () => {
+    coursesService.assertCanManageCourse.mockRejectedValue(
+      new Error("Course management not permitted"),
+    );
+
+    await expect(
+      service.createWeeklySeries(
+        tenantId, courseId, actorId,
+        { startsAt: "2027-03-22T17:00:00Z" }, 3,
+      ),
+    ).rejects.toThrow("Course management not permitted");
+
+    expect(dataSource.transaction).not.toHaveBeenCalled();
+  });
+
+  it("marks edited series lesson as exception", async () => {
+    repository.findOne.mockResolvedValue({
+      id: "lesson-1",
+      recurrenceGroupId: "group-1",
+      isRecurrenceException: false,
+    });
+
+    const result = await service.update(
+      tenantId, courseId, "lesson-1", actorId,
+      { locationOverride: "Studio B" },
+    );
+
+    expect(result.isRecurrenceException).toBe(true);
+  });
+
+  it("does not mark standalone lesson as exception", async () => {
+    repository.findOne.mockResolvedValue({
+      id: "lesson-1",
+      recurrenceGroupId: null,
+      isRecurrenceException: false,
+    });
+
+    const result = await service.update(
+      tenantId, courseId, "lesson-1", actorId,
+      { locationOverride: "Studio B" },
+    );
+
+    expect(result.isRecurrenceException).toBe(false);
+  });
+
+  it("updates only unprotected series lessons", async () => {
+    const affected = await service.updateSeries(
+      tenantId, courseId, actorId, "group-1",
+      { locationOverride: "Studio B" },
+    );
+
+    expect(affected).toBe(2);
+    expect(manager.update).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({
+        tenantId,
+        courseId,
+        recurrenceGroupId: "group-1",
+        isRecurrenceException: false,
+        status: "DRAFT",
+      }),
+      { locationOverride: "Studio B" },
+    );
+  });
+
+  it("ignores protected fields in series update", async () => {
+    await service.updateSeries(
+      tenantId, courseId, actorId, "group-1",
+      { locationOverride: "Studio B", status: "COMPLETED" } as any,
+    );
+
+    expect(manager.update).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.anything(),
+      { locationOverride: "Studio B" },
+    );
+  });
+
+  it("skips empty series updates", async () => {
+    const affected = await service.updateSeries(
+      tenantId, courseId, actorId, "group-1", {},
+    );
+
+    expect(affected).toBe(0);
+    expect(dataSource.transaction).not.toHaveBeenCalled();
+  });
+
+  it("updates selected series lessons", async () => {
+    await service.updateSelectedSeriesLessons(
+      tenantId, courseId, actorId, "group-1",
+      ["lesson-1", "lesson-2"],
+      { locationOverride: "Studio B" },
+    );
+
+    const criteria = manager.update.mock.calls[0][1];
+
+    expect(criteria.tenantId).toBe(tenantId);
+    expect(criteria.courseId).toBe(courseId);
+    expect(criteria.recurrenceGroupId).toBe("group-1");
+    expect(criteria.id).toBeDefined();
+  });
+
+  it("skips empty selected lesson list", async () => {
+    const result = await service.updateSelectedSeriesLessons(
+      tenantId, courseId, actorId, "group-1", [],
+      { locationOverride: "Studio B" },
+    );
+
+    expect(result).toBe(0);
+    expect(manager.update).not.toHaveBeenCalled();
+  });
+
+  it("protects exceptions and completed lessons in selection", async () => {
+    await service.updateSelectedSeriesLessons(
+      tenantId, courseId, actorId, "group-1",
+      ["lesson-1"],
+      { capacityOverride: 10 },
+    );
+
+    expect(manager.update).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({
+        isRecurrenceException: false,
+        status: "DRAFT",
+      }),
+      { capacityOverride: 10 },
+    );
+  });
+
+  it("creates linked replacement lesson", async () => {
+    repository.findOne.mockResolvedValue({
+      id: "original-1", tenantId, courseId,
+    });
+
+    const result = await service.createReplacementLesson(
+      tenantId, courseId, "original-1", actorId,
+      { startsAt: "2027-04-12T16:00:00Z" },
+    );
+
+    expect(result.replacementForLessonId).toBe("original-1");
+    expect(result.status).toBe("DRAFT");
+    expect(result.recurrenceGroupId).toBeNull();
+  });
+
+  it("preserves original lesson", async () => {
+    const original = {
+      id: "original-1", tenantId, courseId, status: "CANCELLED",
+    };
+    repository.findOne.mockResolvedValue(original);
+
+    await service.createReplacementLesson(
+      tenantId, courseId, "original-1", actorId,
+      { startsAt: "2027-04-12T16:00:00Z" },
+    );
+
+    expect(original.status).toBe("CANCELLED");
+    expect(repository.save).toHaveBeenCalledTimes(1);
+  });
+
+  it("rejects missing original lesson", async () => {
+    repository.findOne.mockResolvedValue(null);
+
+    await expect(
+      service.createReplacementLesson(
+        tenantId, courseId, "missing", actorId,
+        { startsAt: "2027-04-12T16:00:00Z" },
+      ),
+    ).rejects.toThrow("Lesson not found");
+
+    expect(repository.save).not.toHaveBeenCalled();
+  });
+
+  it("rejects unauthorized replacement", async () => {
+    coursesService.assertCanManageCourse.mockRejectedValue(
+      new Error("Course management not permitted"),
+    );
+
+    await expect(
+      service.createReplacementLesson(
+        tenantId, courseId, "original-1", actorId,
+        { startsAt: "2027-04-12T16:00:00Z" },
+      ),
+    ).rejects.toThrow("Course management not permitted");
+
+    expect(repository.save).not.toHaveBeenCalled();
   });
 });
