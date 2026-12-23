@@ -120,4 +120,125 @@ export class CourseEnrollmentService {
     });
   }
 
+  async approveEnrollment(
+    tenantId: string,
+    enrollmentId: string,
+    actorId: string,
+  ): Promise<CourseEnrollment> {
+    return this.dataSource.transaction(async (manager) => {
+      const repo = manager.getRepository(CourseEnrollment);
+
+      const enrollment = await repo.findOne({
+        where: { id: enrollmentId, tenantId },
+      });
+
+      if (!enrollment) {
+        throw new NotFoundException('Enrollment not found');
+      }
+
+      await this.assertCanDecide(
+        tenantId, enrollment.courseId, actorId,
+      );
+
+      const course = await manager.getRepository(Course)
+        .createQueryBuilder('course')
+        .setLock('pessimistic_write')
+        .where('course.id = :courseId', {
+          courseId: enrollment.courseId,
+        })
+        .andWhere('course.tenantId = :tenantId', { tenantId })
+        .getOne();
+
+      if (!course) throw new NotFoundException('Course not found');
+
+      const locked = await repo.createQueryBuilder('enrollment')
+        .setLock('pessimistic_write')
+        .where('enrollment.id = :enrollmentId', { enrollmentId })
+        .andWhere('enrollment.tenantId = :tenantId', { tenantId })
+        .getOne();
+
+      if (!locked) {
+        throw new NotFoundException('Enrollment not found');
+      }
+
+      assertEnrollmentStatusTransition(
+        locked.status as EnrollmentStatus, 'APPROVED',
+      );
+
+      const approved = await repo.count({
+        where: {
+          tenantId,
+          courseId: locked.courseId,
+          status: 'APPROVED',
+        },
+      });
+
+      if (approved >= course.defaultCapacity) {
+        throw new ConflictException('Course capacity reached');
+      }
+
+      locked.status = 'APPROVED';
+      locked.decidedAt = new Date();
+      locked.decidedByUserId = actorId;
+
+      const saved = await repo.save(locked);
+
+      if (approved + 1 >= course.defaultCapacity) {
+        await repo.createQueryBuilder()
+          .update(CourseEnrollment)
+          .set({
+            status: 'REJECTED',
+            decidedAt: new Date(),
+            decidedByUserId: actorId,
+            decisionReason: 'Course capacity reached',
+          })
+          .where("tenant_id = :tenantId", { tenantId })
+          .andWhere("course_id = :courseId", {
+            courseId: locked.courseId,
+          })
+          .andWhere("status = :status", { status: 'PENDING' })
+          .andWhere("id <> :enrollmentId", { enrollmentId })
+          .execute();
+      }
+
+      return saved;
+    });
+  }
+
+  async rejectEnrollment(
+    tenantId: string,
+    enrollmentId: string,
+    actorId: string,
+    reason?: string,
+  ): Promise<CourseEnrollment> {
+    return this.dataSource.transaction(async (manager) => {
+      const repo = manager.getRepository(CourseEnrollment);
+
+      const enrollment = await repo.createQueryBuilder('enrollment')
+        .setLock('pessimistic_write')
+        .where('enrollment.id = :enrollmentId', { enrollmentId })
+        .andWhere('enrollment.tenantId = :tenantId', { tenantId })
+        .getOne();
+
+      if (!enrollment) {
+        throw new NotFoundException('Enrollment not found');
+      }
+
+      await this.assertCanDecide(
+        tenantId, enrollment.courseId, actorId,
+      );
+
+      assertEnrollmentStatusTransition(
+        enrollment.status as EnrollmentStatus, 'REJECTED',
+      );
+
+      enrollment.status = 'REJECTED';
+      enrollment.decidedAt = new Date();
+      enrollment.decidedByUserId = actorId;
+      enrollment.decisionReason = reason?.trim() || null;
+
+      return repo.save(enrollment);
+    });
+  }
+
 }

@@ -7,6 +7,7 @@ function setup(options: {
   approved?: number;
   existing?: any;
   enrollment?: any;
+  roles?: string[];
 } = {}) {
   const course = {
     id: 'course',
@@ -17,7 +18,7 @@ function setup(options: {
 
   const repo = {
     count: vi.fn().mockResolvedValue(options.approved ?? 0),
-    findOne: vi.fn().mockResolvedValue(options.existing ?? null),
+    findOne: vi.fn().mockResolvedValue(options.existing ?? options.enrollment ?? null),
     create: vi.fn((value) => value),
     save: vi.fn(async (value) => value),
   };
@@ -32,6 +33,9 @@ function setup(options: {
   const enrollmentQuery = {
     ...query,
     getOne: vi.fn().mockResolvedValue(options.enrollment ?? null),
+    update: vi.fn().mockReturnThis(),
+    set: vi.fn().mockReturnThis(),
+    execute: vi.fn().mockResolvedValue({ affected: 1 }),
   };
 
   const manager = {
@@ -52,14 +56,14 @@ function setup(options: {
 
   const resolver = {
     resolve: vi.fn().mockResolvedValue({
-      roles: ['MEMBER'],
+      roles: options.roles ?? ['MEMBER'],
       permissions: [],
     }),
   };
 
   const service = new CourseEnrollmentService(
     repo as any,
-    {} as any,
+    { findOne: vi.fn().mockResolvedValue({ responsibleTrainerId: 'trainer' }) } as any,
     resolver as any,
     dataSource as any,
   );
@@ -146,5 +150,102 @@ describe('CourseEnrollment operations', () => {
     await expect(
       service.withdrawEnrollment('tenant', 'enrollment', 'user'),
     ).rejects.toThrow('Enrollment not found');
+  });
+});
+
+describe('CourseEnrollment decisions', () => {
+  const pending = () => ({
+    id: 'enrollment',
+    tenantId: 'tenant',
+    courseId: 'course',
+    userId: 'user',
+    status: 'PENDING',
+  });
+
+  it('approves a pending enrollment', async () => {
+    const { service, repo } = setup({
+      roles: ['BUSINESS_OWNER'],
+      enrollment: pending(),
+    });
+
+    const result = await service.approveEnrollment(
+      'tenant', 'enrollment', 'owner',
+    );
+
+    expect(result.status).toBe('APPROVED');
+    expect(result.decidedByUserId).toBe('owner');
+    expect(result.decidedAt).toBeInstanceOf(Date);
+    expect(repo.save).toHaveBeenCalledOnce();
+  });
+
+  it('rejects a pending enrollment with reason', async () => {
+    const { service } = setup({
+      roles: ['BUSINESS_OWNER'],
+      enrollment: pending(),
+    });
+
+    const result = await service.rejectEnrollment(
+      'tenant', 'enrollment', 'owner', '  No capacity  ',
+    );
+
+    expect(result.status).toBe('REJECTED');
+    expect(result.decisionReason).toBe('No capacity');
+    expect(result.decidedByUserId).toBe('owner');
+  });
+
+  it('rejects remaining PENDING requests when capacity is reached', async () => {
+    const { service, manager } = setup({
+      roles: ['BUSINESS_OWNER'],
+      enrollment: pending(),
+      capacity: 2,
+      approved: 1,
+    });
+
+    const result = await service.approveEnrollment(
+      'tenant', 'enrollment', 'owner',
+    );
+
+    expect(result.status).toBe('APPROVED');
+    const enrollmentRepo = manager.getRepository(
+      { name: 'CourseEnrollment' },
+    );
+    const updateQuery = enrollmentRepo.createQueryBuilder();
+    expect(updateQuery.update).toHaveBeenCalled();
+    expect(updateQuery.execute).toHaveBeenCalledOnce();
+  });
+
+  it('prevents approval at full capacity', async () => {
+    const { service } = setup({
+      roles: ['BUSINESS_OWNER'],
+      enrollment: pending(),
+      capacity: 2,
+      approved: 2,
+    });
+
+    await expect(
+      service.approveEnrollment('tenant', 'enrollment', 'owner'),
+    ).rejects.toThrow('Course capacity reached');
+  });
+
+  it('prevents approval of an already decided enrollment', async () => {
+    const { service } = setup({
+      roles: ['BUSINESS_OWNER'],
+      enrollment: { ...pending(), status: 'REJECTED' },
+    });
+
+    await expect(
+      service.approveEnrollment('tenant', 'enrollment', 'owner'),
+    ).rejects.toThrow('Invalid enrollment status transition');
+  });
+
+  it('rejects unauthorized decision makers', async () => {
+    const { service } = setup({
+      roles: ['STAFF_MEMBER'],
+      enrollment: pending(),
+    });
+
+    await expect(
+      service.rejectEnrollment('tenant', 'enrollment', 'other'),
+    ).rejects.toThrow('Enrollment decision not permitted');
   });
 });
