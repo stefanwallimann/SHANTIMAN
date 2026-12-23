@@ -353,6 +353,16 @@ export class CourseEnrollmentService {
     });
   }
 
+  async listCourseParticipants(
+    tenantId: string, courseId: string, actorId: string,
+  ): Promise<CourseEnrollment[]> {
+    await this.assertCanDecide(tenantId, courseId, actorId);
+    return this.enrollments.find({
+      where: { tenantId, courseId },
+      order: { requestedAt: "ASC" },
+    });
+  }
+
   async assertEnrollmentBelongsToCourse(
     tenantId: string,
     courseId: string,

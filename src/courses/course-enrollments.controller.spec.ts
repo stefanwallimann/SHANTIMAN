@@ -3,6 +3,7 @@ import { CourseEnrollmentsController } from './course-enrollments.controller.js'
 
 function setup() {
   const service = {
+    listCourseParticipants: vi.fn().mockResolvedValue([]),
     requestEnrollment: vi.fn().mockResolvedValue({ status: 'PENDING' }),
     withdrawEnrollment: vi.fn().mockResolvedValue({ status: 'WITHDRAWN' }),
     approveEnrollment: vi.fn().mockResolvedValue({ status: 'APPROVED' }),
@@ -91,4 +92,12 @@ describe('CourseEnrollmentsController', () => {
 
     expect(service.approveEnrollment).not.toHaveBeenCalled();
   });
+  it("delegates participant listing with tenant course and actor", async () => {
+    const { controller, service } = setup();
+    await controller.listParticipants("tenant", "course", "owner");
+    expect(service.listCourseParticipants).toHaveBeenCalledWith(
+      "tenant", "course", "owner",
+    );
+  });
+
 });

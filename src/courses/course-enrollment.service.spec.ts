@@ -39,4 +39,30 @@ describe('CourseEnrollment permissions', () => {
     await expect(setup(['STAFF_MEMBER']).assertCanDecide('t', 'c', 'other'))
       .rejects.toThrow('Enrollment decision not permitted');
   });
+  it("lists participants for BUSINESS_OWNER with tenant and course filter", async () => {
+    const service = setup(["BUSINESS_OWNER"]);
+    const find = vi.fn().mockResolvedValue([{ id: "enrollment-1" }]);
+    (service as any).enrollments = { find };
+    const result = await service.listCourseParticipants("t", "c", "owner");
+    expect(result).toHaveLength(1);
+    expect(find).toHaveBeenCalledWith({
+      where: { tenantId: "t", courseId: "c" },
+      order: { requestedAt: "ASC" },
+    });
+  });
+
+  it("lists participants for responsible STAFF_MEMBER", async () => {
+    const service = setup(["STAFF_MEMBER"]);
+    (service as any).enrollments = { find: vi.fn().mockResolvedValue([]) };
+    await expect(service.listCourseParticipants("t", "c", "trainer")).resolves.toEqual([]);
+  });
+
+  it("rejects participant listing for MEMBER", async () => {
+    const service = setup(["MEMBER"]);
+    const find = vi.fn();
+    (service as any).enrollments = { find };
+    await expect(service.listCourseParticipants("t", "c", "member")).rejects.toThrow("Enrollment decision not permitted");
+    expect(find).not.toHaveBeenCalled();
+  });
+
 });

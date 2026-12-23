@@ -1,5 +1,5 @@
 import {
-  Controller, Post, Patch, Param, Body, UseGuards,
+  Controller, Get, Post, Patch, Param, Body, UseGuards,
 } from '@nestjs/common';
 
 import { CourseEnrollmentService } from './course-enrollment.service.js';
@@ -15,6 +15,15 @@ import { UserId } from '../auth/decorators/user-id.decorator.js';
 @UseGuards(JwtAuthGuard, TenantContextGuard)
 export class CourseEnrollmentsController {
   constructor(private readonly service: CourseEnrollmentService) {}
+
+  @Get()
+  listParticipants(
+    @TenantId() tenantId: string,
+    @Param("courseId") courseId: string,
+    @UserId() actorId: string,
+  ) {
+    return this.service.listCourseParticipants(tenantId, courseId, actorId);
+  }
 
   @Post()
   request(
