@@ -171,4 +171,18 @@ describe('LessonAttendanceService', () => {
       service.recordAttendance('t', 'c', 'l', 'u', 'owner', 'INVALID' as any),
     ).rejects.toThrow('Invalid attendance status');
   });
+  it("lists lesson attendances with tenant isolation", async () => {
+    const { service } = setup();
+    const find = vi.fn().mockResolvedValue([
+      { status: "PRESENT" }, { status: "ABSENT" },
+    ]);
+    (service as any).dataSource.getRepository = vi.fn(() => ({ find }));
+    const result = await service.listLessonAttendances("t", "c", "l");
+    expect(result.map(x => x.status)).toEqual(["PRESENT", "ABSENT"]);
+    expect(find).toHaveBeenCalledWith({
+      where: { tenantId: "t", courseId: "c", lessonId: "l" },
+      order: { recordedAt: "ASC" },
+    });
+  });
+
 });

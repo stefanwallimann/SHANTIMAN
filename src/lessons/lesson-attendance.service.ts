@@ -55,6 +55,17 @@ export class LessonAttendanceService {
     }
   }
 
+  async listLessonAttendances(
+    tenantId: string,
+    courseId: string,
+    lessonId: string,
+  ): Promise<LessonAttendance[]> {
+    return this.dataSource.getRepository(LessonAttendance).find({
+      where: { tenantId, courseId, lessonId },
+      order: { recordedAt: "ASC" },
+    });
+  }
+
   async recordAttendance(
     tenantId: string,
     courseId: string,

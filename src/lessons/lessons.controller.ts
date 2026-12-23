@@ -156,6 +156,21 @@ export class LessonsController {
     return this.checkinService.withdrawCheckin(tenantId, courseId, lessonId, userId);
   }
 
+  @Get(":lessonId/attendances")
+  async listLessonAttendances(
+    @TenantId() tenantId: string,
+    @Param("courseId") courseId: string,
+    @Param("lessonId") lessonId: string,
+    @UserId() actorId: string,
+  ) {
+    await this.attendanceService.assertCanRecordAttendance(
+      tenantId, courseId, lessonId, actorId,
+    );
+    return this.attendanceService.listLessonAttendances(
+      tenantId, courseId, lessonId,
+    );
+  }
+
   @Post(":lessonId/attendance/:userId")
   recordAttendance(
     @TenantId() tenantId: string,
