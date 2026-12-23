@@ -13,6 +13,7 @@ import {
   Repository,
   IsNull,
   DataSource,
+  In,
 } from 'typeorm';
 
 import {
@@ -368,6 +369,191 @@ export class StudioRolesService {
       await manager.save(Role, current);
 
       return selected;
+    });
+  }
+
+
+  async assignRole(
+    tenantId: string,
+    actorUserId: string,
+    targetUserId: string,
+    roleId: string,
+  ): Promise<void> {
+    await this.dataSource.transaction(async (manager) => {
+      const owner = await manager.findOne(Role, {
+        where: {
+          name: 'BUSINESS_OWNER',
+          tenantId: IsNull(),
+          isSystemRole: true,
+        },
+      });
+
+      if (!owner || !(await manager.findOne(TenantUserRole, {
+        where: {
+          tenantId,
+          userId: actorUserId,
+          roleId: owner.id,
+        },
+      }))) {
+        throw new ForbiddenException(
+          'Business owner access required',
+        );
+      }
+
+      const role = await manager.findOne(Role, {
+        where: {
+          id: roleId,
+          tenantId,
+          isSystemRole: false,
+        },
+      });
+
+      if (!role) {
+        throw new NotFoundException('Studio role not found');
+      }
+
+      const staffRole = await manager.findOne(Role, {
+        where: {
+          name: 'STAFF_MEMBER',
+          tenantId: IsNull(),
+          isSystemRole: true,
+        },
+      });
+
+      if (!staffRole) {
+        throw new ForbiddenException(
+          'STAFF_MEMBER role missing',
+        );
+      }
+
+      const staff = await manager
+        .createQueryBuilder(TenantUserRole, 'assignment')
+        .setLock('pessimistic_write')
+        .where('assignment.tenantId = :tenantId', { tenantId })
+        .andWhere('assignment.userId = :targetUserId', {
+          targetUserId,
+        })
+        .andWhere('assignment.roleId = :staffRoleId', {
+          staffRoleId: staffRole.id,
+        })
+        .getOne();
+
+      if (!staff) {
+        throw new ForbiddenException(
+          'Target must be STAFF_MEMBER of this studio',
+        );
+      }
+
+      const existing = await manager.findOne(TenantUserRole, {
+        where: {
+          tenantId,
+          userId: targetUserId,
+          roleId,
+        },
+      });
+
+      if (existing) {
+        throw new ConflictException('Role already assigned');
+      }
+
+      try {
+        await manager.insert(TenantUserRole, {
+          tenantId,
+          userId: targetUserId,
+          roleId,
+        });
+      } catch (error: unknown) {
+        const code = (
+          error as { driverError?: { code?: string } }
+        )?.driverError?.code;
+
+        if (code === '23505') {
+          throw new ConflictException('Role already assigned');
+        }
+
+        throw error;
+      }
+    });
+  }
+
+  async revokeRole(
+    tenantId: string,
+    actorUserId: string,
+    targetUserId: string,
+    roleId: string,
+  ): Promise<void> {
+    await this.dataSource.transaction(async (manager) => {
+      const owner = await manager.findOne(Role, {
+        where: {
+          name: 'BUSINESS_OWNER',
+          tenantId: IsNull(),
+          isSystemRole: true,
+        },
+      });
+
+      if (!owner || !(await manager.findOne(TenantUserRole, {
+        where: {
+          tenantId,
+          userId: actorUserId,
+          roleId: owner.id,
+        },
+      }))) {
+        throw new ForbiddenException(
+          'Business owner access required',
+        );
+      }
+
+      const role = await manager.findOne(Role, {
+        where: {
+          id: roleId,
+          tenantId,
+          isSystemRole: false,
+        },
+      });
+
+      if (!role) {
+        throw new NotFoundException('Studio role not found');
+      }
+
+      const result = await manager.delete(TenantUserRole, {
+        tenantId,
+        userId: targetUserId,
+        roleId: role.id,
+      });
+
+      if (result.affected !== 1) {
+        throw new NotFoundException('Role assignment not found');
+      }
+    });
+  }
+
+  async getAssignedRoles(
+    tenantId: string,
+    actorUserId: string,
+    targetUserId: string,
+  ): Promise<Role[]> {
+    await this.assertBusinessOwner(tenantId, actorUserId);
+
+    const assignments = await this.assignments.find({
+      where: {
+        tenantId,
+        userId: targetUserId,
+      },
+    });
+
+    if (assignments.length === 0) {
+      return [];
+    }
+
+    return this.roles.find({
+      where: {
+        id: In(assignments.map((a) => a.roleId)),
+        tenantId,
+        isSystemRole: false,
+      },
+      order: {
+        name: 'ASC',
+      },
     });
   }
 
