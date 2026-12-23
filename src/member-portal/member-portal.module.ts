@@ -1,6 +1,9 @@
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { Tenant } from '../tenants/entities/tenant.entity.js';
+import { CourseEnrollment } from '../courses/entities/course-enrollment.entity.js';
+import { LessonCheckin } from '../lessons/entities/lesson-checkin.entity.js';
+import { LessonAttendance } from '../lessons/entities/lesson-attendance.entity.js';
 
 import { UsersModule }
   from '../users/users.module.js';
@@ -19,7 +22,7 @@ import { MemberPortalService }
 
 @Module({
   imports: [
-    TypeOrmModule.forFeature([Tenant]),
+    TypeOrmModule.forFeature([Tenant, CourseEnrollment, LessonCheckin, LessonAttendance]),
     UsersModule,
     MembershipsModule,
     NotificationsModule,

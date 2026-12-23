@@ -6,6 +6,7 @@ import {
 
 import { JwtAuthGuard }
   from '../auth/guards/jwt-auth.guard.js';
+import { TenantContextGuard } from '../auth/guards/tenant-context.guard.js';
 
 import { UserId }
   from '../auth/decorators/user-id.decorator.js';
@@ -17,7 +18,7 @@ import { MemberPortalService }
   from './member-portal.service.js';
 
 @Controller('me')
-@UseGuards(JwtAuthGuard)
+@UseGuards(JwtAuthGuard, TenantContextGuard)
 export class MemberPortalController {
 
   constructor(
@@ -48,6 +49,21 @@ export class MemberPortalController {
       tenantId,
       userId,
     );
+  }
+
+  @Get('course-enrollments')
+  getCourseEnrollments(@TenantId() tenantId: string, @UserId() userId: string) {
+    return this.memberPortalService.getCourseEnrollments(tenantId, userId);
+  }
+
+  @Get('lesson-checkins')
+  getLessonCheckins(@TenantId() tenantId: string, @UserId() userId: string) {
+    return this.memberPortalService.getLessonCheckins(tenantId, userId);
+  }
+
+  @Get('lesson-attendances')
+  getLessonAttendances(@TenantId() tenantId: string, @UserId() userId: string) {
+    return this.memberPortalService.getLessonAttendances(tenantId, userId);
   }
 
   @Get('notifications')

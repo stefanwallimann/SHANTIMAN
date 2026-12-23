@@ -1,6 +1,9 @@
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { Tenant } from '../tenants/entities/tenant.entity.js';
+import { CourseEnrollment } from '../courses/entities/course-enrollment.entity.js';
+import { LessonCheckin } from '../lessons/entities/lesson-checkin.entity.js';
+import { LessonAttendance } from '../lessons/entities/lesson-attendance.entity.js';
 
 import {
   Injectable,
@@ -23,6 +26,12 @@ export class MemberPortalService {
   constructor(
     @InjectRepository(Tenant)
     private readonly tenantsRepository: Repository<Tenant>,
+    @InjectRepository(CourseEnrollment)
+    private readonly enrollments: Repository<CourseEnrollment>,
+    @InjectRepository(LessonCheckin)
+    private readonly checkins: Repository<LessonCheckin>,
+    @InjectRepository(LessonAttendance)
+    private readonly attendances: Repository<LessonAttendance>,
 
     private readonly usersService:
       UsersService,
@@ -34,6 +43,18 @@ export class MemberPortalService {
       NotificationsService,
 
   ) {}
+
+  async getCourseEnrollments(tenantId: string, userId: string) {
+    return this.enrollments.find({ where: { tenantId, userId } });
+  }
+
+  async getLessonCheckins(tenantId: string, userId: string) {
+    return this.checkins.find({ where: { tenantId, userId } });
+  }
+
+  async getLessonAttendances(tenantId: string, userId: string) {
+    return this.attendances.find({ where: { tenantId, userId } });
+  }
 
   async getStudio(tenantId: string) {
     if (!tenantId) {
