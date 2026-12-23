@@ -124,4 +124,21 @@ describe('LessonsController status endpoint', () => {
     expect(attendance.correctAttendance).toHaveBeenCalledWith("t", "c", "l", "member", "trainer", "ABSENT");
   });
 
+  it("lists lesson checkins for authorized trainer", async () => {
+    const checkin = { listLessonCheckins: vi.fn().mockResolvedValue([]) };
+    const attendance = { assertCanRecordAttendance: vi.fn().mockResolvedValue(undefined) };
+    const controller = new LessonsController({} as LessonsService, checkin as any, attendance as any);
+    await controller.listLessonCheckins("t", "c", "l", "trainer");
+    expect(attendance.assertCanRecordAttendance).toHaveBeenCalledWith("t", "c", "l", "trainer");
+    expect(checkin.listLessonCheckins).toHaveBeenCalledWith("t", "c", "l");
+  });
+
+  it("rejects unauthorized lesson checkin listing", async () => {
+    const checkin = { listLessonCheckins: vi.fn() };
+    const attendance = { assertCanRecordAttendance: vi.fn().mockRejectedValue(new Error("Forbidden")) };
+    const controller = new LessonsController({} as LessonsService, checkin as any, attendance as any);
+    await expect(controller.listLessonCheckins("t", "c", "l", "member")).rejects.toThrow("Forbidden");
+    expect(checkin.listLessonCheckins).not.toHaveBeenCalled();
+  });
+
 });

@@ -121,6 +121,21 @@ export class LessonsController {
     );
   }
 
+  @Get(":lessonId/checkins")
+  async listLessonCheckins(
+    @TenantId() tenantId: string,
+    @Param("courseId") courseId: string,
+    @Param("lessonId") lessonId: string,
+    @UserId() actorId: string,
+  ) {
+    await this.attendanceService.assertCanRecordAttendance(
+      tenantId, courseId, lessonId, actorId,
+    );
+    return this.checkinService.listLessonCheckins(
+      tenantId, courseId, lessonId,
+    );
+  }
+
   @Post(":lessonId/checkin")
   checkIn(
     @TenantId() tenantId: string,

@@ -135,4 +135,18 @@ describe('LessonCheckinService', () => {
       service.checkIn('t', 'c', 'l', 'u'),
     ).rejects.toThrow('Lesson already started');
   });
+  it("lists lesson checkins with tenant isolation", async () => {
+    const { service } = setup();
+    const find = vi.fn().mockResolvedValue([
+      { status: "CHECKED_IN" }, { status: "WITHDRAWN" },
+    ]);
+    (service as any).dataSource.getRepository = vi.fn(() => ({ find }));
+    const result = await service.listLessonCheckins("t", "c", "l");
+    expect(result.map(x => x.status)).toEqual(["CHECKED_IN", "WITHDRAWN"]);
+    expect(find).toHaveBeenCalledWith({
+      where: { tenantId: "t", courseId: "c", lessonId: "l" },
+      order: { checkedInAt: "ASC" },
+    });
+  });
+
 });

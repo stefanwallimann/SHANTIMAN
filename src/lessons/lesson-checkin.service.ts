@@ -68,6 +68,17 @@ export class LessonCheckinService {
     }
   }
 
+  async listLessonCheckins(
+    tenantId: string,
+    courseId: string,
+    lessonId: string,
+  ): Promise<LessonCheckin[]> {
+    return this.dataSource.getRepository(LessonCheckin).find({
+      where: { tenantId, courseId, lessonId },
+      order: { checkedInAt: "ASC" },
+    });
+  }
+
   async checkIn(
     tenantId: string,
     courseId: string,
