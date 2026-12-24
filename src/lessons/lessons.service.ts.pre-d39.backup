@@ -1,0 +1,73 @@
+import { Injectable, NotFoundException } from '@nestjs/common';
+import { InjectRepository } from '@nestjs/typeorm';
+import { Repository } from 'typeorm';
+
+import { Lesson } from './entities/lesson.entity.js';
+import { CoursesService } from '../courses/courses.service.js';
+import { CreateLessonDto } from './dto/create-lesson.dto.js';
+
+@Injectable()
+export class LessonsService {
+  constructor(
+    @InjectRepository(Lesson)
+    private readonly lessons: Repository<Lesson>,
+    private readonly coursesService: CoursesService,
+  ) {}
+
+  async create(
+    tenantId: string,
+    courseId: string,
+    actorUserId: string,
+    dto: CreateLessonDto,
+  ): Promise<Lesson> {
+    await this.coursesService.assertCanManageCourse(
+      tenantId, courseId, actorUserId,
+    );
+
+    const lesson = this.lessons.create({
+      tenantId,
+      courseId,
+      status: "DRAFT",
+      startsAt: new Date(dto.startsAt),
+      locationOverride: dto.locationOverride ?? null,
+      durationOverrideMinutes: dto.durationOverrideMinutes ?? null,
+      capacityOverride: dto.capacityOverride ?? null,
+      minimumParticipantsOverride: dto.minimumParticipantsOverride ?? null,
+      registrationDeadlineOverrideMinutes:
+        dto.registrationDeadlineOverrideMinutes ?? null,
+      cancellationDeadlineOverrideMinutes:
+        dto.cancellationDeadlineOverrideMinutes ?? null,
+      isRecurrenceException: false,
+    });
+
+    return this.lessons.save(lesson);
+  }
+
+  async findAll(
+    tenantId: string,
+    courseId: string,
+  ): Promise<Lesson[]> {
+    await this.coursesService.findOne(tenantId, courseId);
+
+    return this.lessons.find({
+      where: { tenantId, courseId },
+      order: { startsAt: "ASC" },
+    });
+  }
+
+  async findOne(
+    tenantId: string,
+    courseId: string,
+    lessonId: string,
+  ): Promise<Lesson> {
+    const lesson = await this.lessons.findOne({
+      where: { tenantId, courseId, id: lessonId },
+    });
+
+    if (!lesson) {
+      throw new NotFoundException("Lesson not found");
+    }
+
+    return lesson;
+  }
+}

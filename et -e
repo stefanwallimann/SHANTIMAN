@@ -1,0 +1,36 @@
+[1mdiff --git a/src/course-sessions/entities/course-session.entity.ts b/src/course-sessions/entities/course-session.entity.ts[m
+[1mindex 0c52dcf..98eb806 100644[m
+[1m--- a/src/course-sessions/entities/course-session.entity.ts[m
+[1m+++ b/src/course-sessions/entities/course-session.entity.ts[m
+[36m@@ -17,6 +17,13 @@[m [mexport class CourseSession {[m
+   })[m
+   tenantId!: string;[m
+ [m
+[32m+[m[32m  @Column({[m
+[32m+[m[32m    name: 'created_by_user_id',[m
+[32m+[m[32m    type: 'uuid',[m
+[32m+[m[32m    nullable: true,[m
+[32m+[m[32m  })[m
+[32m+[m[32m  createdByUserId!: string | null;[m
+[32m+[m
+   @Column({[m
+     name: 'course_id',[m
+     type: 'uuid',[m
+[1mdiff --git a/src/courses/entities/course.entity.ts b/src/courses/entities/course.entity.ts[m
+[1mindex 43f19ac..4953c79 100644[m
+[1m--- a/src/courses/entities/course.entity.ts[m
+[1m+++ b/src/courses/entities/course.entity.ts[m
+[36m@@ -17,6 +17,13 @@[m [mexport class Course {[m
+   })[m
+   tenantId!: string;[m
+ [m
+[32m+[m[32m  @Column({[m
+[32m+[m[32m    name: 'created_by_user_id',[m
+[32m+[m[32m    type: 'uuid',[m
+[32m+[m[32m    nullable: true,[m
+[32m+[m[32m  })[m
+[32m+[m[32m  createdByUserId!: string | null;[m
+[32m+[m
+   @Column({[m
+     name: 'title',[m
+     length: 255,[m

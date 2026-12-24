@@ -1,0 +1,40 @@
+export interface LocalLessonTime {
+  year: number;
+  month: number;
+  day: number;
+  hour: number;
+  minute: number;
+}
+
+export function getLocalLessonTime(
+  instant: Date,
+  timeZone: string,
+): LocalLessonTime {
+  if (!Number.isFinite(instant.getTime())) {
+    throw new RangeError('Invalid date');
+  }
+
+  const formatter = new Intl.DateTimeFormat('en-GB', {
+    timeZone,
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+    hourCycle: 'h23',
+  });
+
+  const values = Object.fromEntries(
+    formatter.formatToParts(instant)
+      .filter(part => part.type !== 'literal')
+      .map(part => [part.type, Number(part.value)]),
+  );
+
+  return {
+    year: values.year,
+    month: values.month,
+    day: values.day,
+    hour: values.hour,
+    minute: values.minute,
+  };
+}

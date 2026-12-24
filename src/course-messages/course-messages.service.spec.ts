@@ -299,3 +299,56 @@ describe('CourseMessages REST scope isolation', () => {
       .rejects.toThrow('Message not found');
   });
 });
+
+describe('CourseMessages dynamic visibility I3-B', () => {
+  it('CourseTrainer reads foreign published message', async () => {
+    const x = setup(['STAFF_MEMBER']);
+    x.message.status = 'PUBLISHED';
+    x.repos.get(CourseTrainer).findOne.mockResolvedValue({ userId: 'trainer' });
+
+    await expect(x.service.get('t','c','m','trainer'))
+      .resolves.toMatchObject({ id: 'm' });
+  });
+
+  it('LessonTrainer reads published assigned lesson message', async () => {
+    const x = setup(['STAFF_MEMBER']);
+    x.message.status = 'PUBLISHED';
+    x.message.lessonId = 'l';
+    x.repos.get(LessonTrainer).findOne.mockResolvedValue({ userId: 'trainer' });
+
+    await expect(x.service.get('t','c','m','trainer','l'))
+      .resolves.toMatchObject({ id: 'm', lessonId: 'l' });
+  });
+
+  it('newly APPROVED member reads older published message', async () => {
+    const x = setup(['MEMBER']);
+    x.message.status = 'PUBLISHED';
+
+    const enrollment = x.repos.get(CourseEnrollment);
+    enrollment.findOne.mockResolvedValueOnce(null);
+    await expect(x.service.get('t','c','m','member'))
+      .rejects.toThrow('Message not found');
+
+    enrollment.findOne.mockResolvedValueOnce({
+      userId: 'member', status: 'APPROVED',
+    });
+    await expect(x.service.get('t','c','m','member'))
+      .resolves.toMatchObject({ id: 'm' });
+  });
+
+  it('ENDED member loses published message access immediately', async () => {
+    const x = setup(['MEMBER']);
+    x.message.status = 'PUBLISHED';
+
+    const enrollment = x.repos.get(CourseEnrollment);
+    enrollment.findOne.mockResolvedValueOnce({
+      userId: 'member', status: 'APPROVED',
+    });
+    await expect(x.service.get('t','c','m','member'))
+      .resolves.toMatchObject({ id: 'm' });
+
+    enrollment.findOne.mockResolvedValueOnce(null);
+    await expect(x.service.get('t','c','m','member'))
+      .rejects.toThrow('Message not found');
+  });
+});

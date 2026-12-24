@@ -1,0 +1,58 @@
+import {
+  describe,
+  it,
+  expect,
+} from 'vitest';
+
+import { DataSource } from 'typeorm';
+import { readFileSync } from 'node:fs';
+import { parse } from 'dotenv';
+
+import { Role } from '../roles/entities/role.entity.js';
+import { Permission } from '../permissions/entities/permission.entity.js';
+import { TenantUserRole } from '../tenants/entities/tenant-user-role.entity.js';
+import { StudioRolesService } from './studio-roles.service.js';
+
+const EXPECTED_DB = 'shantiman_permissions_it';
+
+const enabled =
+  process.env.SHANTIMAN_PERMISSION_PG_TEST === '1';
+
+describe.skipIf(!enabled)(
+  'StudioRoles real PostgreSQL permission assignment',
+  () => {
+    it('connects only to the isolated permission database', async () => {
+      const env = parse(readFileSync('/app/.env'));
+
+      const dataSource = new DataSource({
+        type: 'postgres',
+        host: env.DB_HOST,
+        port: Number(env.DB_PORT),
+        username: env.DB_USER,
+        password: env.DB_PASSWORD,
+        database: EXPECTED_DB,
+        synchronize: false,
+        logging: false,
+        entities: [
+          Role,
+          Permission,
+          TenantUserRole,
+        ],
+      });
+
+      try {
+        await dataSource.initialize();
+
+        const result = await dataSource.query(
+          'SELECT current_database() AS name',
+        );
+
+        expect(result[0]?.name).toBe(EXPECTED_DB);
+      } finally {
+        if (dataSource.isInitialized) {
+          await dataSource.destroy();
+        }
+      }
+    });
+  },
+);

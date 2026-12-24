@@ -1,0 +1,41 @@
+import { Injectable, ForbiddenException } from '@nestjs/common';
+import { InjectRepository } from '@nestjs/typeorm';
+import { Repository, DataSource } from 'typeorm';
+
+import { CourseEnrollment } from './entities/course-enrollment.entity.js';
+import { CoursesService } from './courses.service.js';
+import { TenantRoleResolverService } from '../auth/tenant-role-resolver.service.js';
+
+@Injectable()
+export class CourseEnrollmentService {
+  constructor(
+    @InjectRepository(CourseEnrollment)
+    private readonly enrollments: Repository<CourseEnrollment>,
+    private readonly coursesService: CoursesService,
+    private readonly roleResolver: TenantRoleResolverService,
+    private readonly dataSource: DataSource,
+  ) {}
+
+  async assertCanRequest(tenantId: string, userId: string): Promise<void> {
+    const access = await this.roleResolver.resolve(tenantId, userId);
+    if (!access.roles.includes('MEMBER')) {
+      throw new ForbiddenException('MEMBER access required');
+    }
+  }
+
+  async assertCanDecide(
+    tenantId: string, courseId: string, actorId: string,
+  ): Promise<void> {
+    const course = await this.coursesService.findOne(tenantId, courseId);
+    const access = await this.roleResolver.resolve(tenantId, actorId);
+
+    if (access.roles.includes('BUSINESS_OWNER')) return;
+
+    if (
+      access.roles.includes('STAFF_MEMBER') &&
+      course.responsibleTrainerId === actorId
+    ) return;
+
+    throw new ForbiddenException('Enrollment decision not permitted');
+  }
+}

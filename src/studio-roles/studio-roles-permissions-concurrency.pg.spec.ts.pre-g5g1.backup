@@ -1,0 +1,228 @@
+import {
+  describe,
+  it,
+  expect,
+} from 'vitest';
+
+import { DataSource } from 'typeorm';
+import { readFileSync } from 'node:fs';
+import { parse } from 'dotenv';
+
+import { Role } from '../roles/entities/role.entity.js';
+import { Permission } from '../permissions/entities/permission.entity.js';
+import { TenantUserRole } from '../tenants/entities/tenant-user-role.entity.js';
+
+const EXPECTED_DB = 'shantiman_permissions_it';
+
+const enabled =
+  process.env.SHANTIMAN_PERMISSION_PG_TEST === '1';
+
+const FIXTURE = {
+  tenantId: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+  userId: 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',
+  ownerRoleId: 'cccccccc-cccc-4ccc-8ccc-cccccccccccc',
+  studioRoleId: 'dddddddd-dddd-4ddd-8ddd-dddddddddddd',
+  permissionAId: 'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee',
+  permissionBId: '56565656-5656-4565-8565-565656565656',
+} as const;
+
+function createIsolatedDataSource(): DataSource {
+  const env = parse(readFileSync('/app/.env'));
+
+  return new DataSource({
+    type: 'postgres',
+    host: env.DB_HOST,
+    port: Number(env.DB_PORT),
+    username: env.DB_USER,
+    password: env.DB_PASSWORD,
+    database: EXPECTED_DB,
+    extra: {
+      options:
+        '-c lock_timeout=1500ms ' +
+        '-c statement_timeout=5000ms ' +
+        '-c idle_in_transaction_session_timeout=10000ms',
+    },
+    synchronize: false,
+    logging: false,
+    entities: [
+      Role,
+      Permission,
+      TenantUserRole,
+    ],
+  });
+}
+
+async function setupFixture(ds: DataSource): Promise<void> {
+  const identity = await ds.query(
+    'SELECT current_database() AS name',
+  );
+
+  if (identity[0]?.name !== EXPECTED_DB) {
+    throw new Error('UNSAFE DATABASE TARGET');
+  }
+
+  const counts = await ds.query(`
+    SELECT
+      (SELECT COUNT(*) FROM tenants) AS tenants,
+      (SELECT COUNT(*) FROM users) AS users,
+      (SELECT COUNT(*) FROM roles) AS roles,
+      (SELECT COUNT(*) FROM permissions) AS permissions,
+      (SELECT COUNT(*) FROM tenant_user_roles) AS assignments,
+      (SELECT COUNT(*) FROM role_permissions) AS role_permissions
+  `);
+
+  if (
+    Object.values(counts[0]).some(
+      (value) => Number(value) !== 0,
+    )
+  ) {
+    throw new Error('TEST DATABASE NOT EMPTY');
+  }
+
+  await ds.transaction(async (manager) => {
+    await manager.query(
+      `INSERT INTO tenants (id, slug, name)
+       VALUES ($1, 'permission-concurrency-it', 'Permission Concurrency IT')`,
+      [FIXTURE.tenantId],
+    );
+
+    await manager.query(
+      `INSERT INTO users
+       (id, email, "passwordHash", "firstName", "lastName")
+       VALUES ($1, 'permission-concurrency@example.invalid',
+               'synthetic', 'Test', 'Owner')`,
+      [FIXTURE.userId],
+    );
+
+    await manager.query(
+      `INSERT INTO roles
+       (id, name, tenant_id, is_system_role)
+       VALUES
+       ($1, 'BUSINESS_OWNER', NULL, true),
+       ($2, 'CONCURRENCY_TEST_ROLE', $3, false)`,
+      [
+        FIXTURE.ownerRoleId,
+        FIXTURE.studioRoleId,
+        FIXTURE.tenantId,
+      ],
+    );
+
+    await manager.query(
+      `INSERT INTO permissions
+       (id, name, is_studio_delegable)
+       VALUES
+       ($1, 'courses.manage_studio', true),
+       ($2, 'security.concurrency_test', true)`,
+      [
+        FIXTURE.permissionAId,
+        FIXTURE.permissionBId,
+      ],
+    );
+
+    await manager.query(
+      `INSERT INTO tenant_user_roles
+       (tenant_id, user_id, role_id)
+       VALUES ($1, $2, $3)`,
+      [
+        FIXTURE.tenantId,
+        FIXTURE.userId,
+        FIXTURE.ownerRoleId,
+      ],
+    );
+  });
+}
+
+async function cleanupFixture(ds: DataSource): Promise<void> {
+  const identity = await ds.query(
+    'SELECT current_database() AS name',
+  );
+
+  if (identity[0]?.name !== EXPECTED_DB) {
+    throw new Error('UNSAFE DATABASE TARGET');
+  }
+
+  await ds.transaction(async (manager) => {
+    await manager.query(
+      'DELETE FROM role_permissions WHERE role_id = $1',
+      [FIXTURE.studioRoleId],
+    );
+
+    await manager.query(
+      `DELETE FROM tenant_user_roles
+       WHERE tenant_id = $1 AND user_id = $2`,
+      [FIXTURE.tenantId, FIXTURE.userId],
+    );
+
+    await manager.query(
+      'DELETE FROM roles WHERE id IN ($1, $2)',
+      [FIXTURE.studioRoleId, FIXTURE.ownerRoleId],
+    );
+
+    await manager.query(
+      'DELETE FROM permissions WHERE id IN ($1, $2)',
+      [
+        FIXTURE.permissionAId,
+        FIXTURE.permissionBId,
+      ],
+    );
+
+    await manager.query(
+      'DELETE FROM users WHERE id = $1',
+      [FIXTURE.userId],
+    );
+
+    await manager.query(
+      'DELETE FROM tenants WHERE id = $1',
+      [FIXTURE.tenantId],
+    );
+  });
+}
+
+describe.skipIf(!enabled)(
+  'StudioRoles PostgreSQL permission concurrency',
+  () => {
+    it('connects two isolated DataSources', async () => {
+      const a = createIsolatedDataSource();
+      const b = createIsolatedDataSource();
+
+      try {
+        await a.initialize();
+        await b.initialize();
+
+        const resultA = await a.query(
+          'SELECT current_database() AS name',
+        );
+
+        const resultB = await b.query(
+          'SELECT current_database() AS name',
+        );
+
+        expect(resultA[0]?.name).toBe(EXPECTED_DB);
+        expect(resultB[0]?.name).toBe(EXPECTED_DB);
+
+        for (const ds of [a, b]) {
+          const settings = await ds.query(`
+            SELECT
+              current_setting('lock_timeout') AS lock_timeout,
+              current_setting('statement_timeout') AS statement_timeout,
+              current_setting('idle_in_transaction_session_timeout')
+                AS idle_timeout
+          `);
+
+          expect(settings[0].lock_timeout).toBe('1500ms');
+          expect(settings[0].statement_timeout).toBe('5s');
+          expect(settings[0].idle_timeout).toBe('10s');
+        }
+
+      } finally {
+        if (a.isInitialized) {
+          await a.destroy();
+        }
+
+        if (b.isInitialized) {
+          await b.destroy();
+        }
+      }
+    });
+  },
+);
