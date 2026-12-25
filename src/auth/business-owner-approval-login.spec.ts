@@ -1,3 +1,4 @@
+import { LoginLimiter } from './login-limiter.service.js';
 import { describe, expect, it, vi, beforeEach } from 'vitest';
 import { ForbiddenException } from '@nestjs/common';
 import * as bcrypt from 'bcrypt';
@@ -18,7 +19,8 @@ const fixtures = () => {
   }) };
   const tenants = { findOne: vi.fn().mockResolvedValue(null) };
   const service = new AuthService(usersService as never, jwtService as never,
-    memberships as never, resolver as never, tenants as never);
+    memberships as never, resolver as never, tenants as never,
+    new LoginLimiter());
   return { service, jwtService, tenants, resolver, usersService, memberships };
 };
 

@@ -1,3 +1,4 @@
+import { LoginLimiter } from '../auth/login-limiter.service.js';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import * as dotenv from 'dotenv';
@@ -90,7 +91,8 @@ describe.skipIf(!database)('B.3.5 isolated HTTP E2E', () => {
     const jwtService = { signAsync: async () => { issuedTokens++; return 'SHOULD-NOT-BE-ISSUED'; } };
     const tenantResolver = { resolve: async () => ({ roles: ['BUSINESS_OWNER'], permissions: [] }) };
     const auth = new AuthService(usersService as never, jwtService as never,
-      ds.getRepository(TenantUser), tenantResolver as never, ds.getRepository(Tenant));
+      ds.getRepository(TenantUser), tenantResolver as never, ds.getRepository(Tenant),
+      new LoginLimiter());
     @Module({
       controllers: [TenantRegistrationController, AuthController],
       providers: [

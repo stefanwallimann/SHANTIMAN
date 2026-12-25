@@ -17,6 +17,7 @@ import { TenantUser }
 import { Tenant }
   from '../tenants/entities/tenant.entity.js';
 
+import { LoginLimiter } from './login-limiter.service.js';
 import { TenantRoleResolverService } from './tenant-role-resolver.service.js';
 
 @Injectable()
@@ -38,18 +39,24 @@ export class AuthService {
     @InjectRepository(Tenant)
     private readonly tenantsRepository:
       Repository<Tenant>,
+
+    private readonly loginLimiter:
+      LoginLimiter,
   ) {}
 
   async login(
     email: string,
     password: string,
   ) {
+    this.loginLimiter.consume(email);
+
     const user =
       await this.usersService.findByEmail(
         email,
       );
 
     if (!user) {
+      this.loginLimiter.fail(email);
       return {
         success: false,
         message: 'Invalid credentials',
@@ -63,11 +70,14 @@ export class AuthService {
       );
 
     if (!validPassword) {
+      this.loginLimiter.fail(email);
       return {
         success: false,
         message: 'Invalid credentials',
       };
     }
+
+    this.loginLimiter.clear(email);
 
     if (user.isActive !== true) {
       throw new ForbiddenException(

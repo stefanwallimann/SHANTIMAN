@@ -1,3 +1,4 @@
+import { LoginLimiter } from './login-limiter.service.js';
 import {
   describe, it, expect, vi, beforeEach,
 } from 'vitest';
@@ -39,7 +40,7 @@ describe('M2.1 JWT security', () => {
       .mockResolvedValue(true as never);
 
     service = new AuthService(
-      users, jwt, memberships, resolver, tenants,
+      users, jwt, memberships, resolver, tenants, new LoginLimiter(),
     );
   });
 

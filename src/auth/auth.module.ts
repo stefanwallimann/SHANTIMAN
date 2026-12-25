@@ -7,6 +7,7 @@ import { TypeOrmModule } from '@nestjs/typeorm';
 
 import { AuthController } from './auth.controller.js';
 import { AuthService } from './auth.service.js';
+import { LoginLimiter } from './login-limiter.service.js';
 
 import { JwtStrategy } from './strategies/jwt.strategy.js';
 
@@ -62,6 +63,7 @@ import { TenantRoleResolverService } from './tenant-role-resolver.service.js';
 
   providers: [
     AuthService,
+    LoginLimiter,
     TenantRoleResolverService,
 
     JwtStrategy,

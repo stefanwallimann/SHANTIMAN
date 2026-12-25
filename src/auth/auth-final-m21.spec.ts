@@ -1,3 +1,4 @@
+import { LoginLimiter } from './login-limiter.service.js';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { TenantRoleResolverService } from './tenant-role-resolver.service.js';
 import { AuthService } from './auth.service.js';
@@ -93,7 +94,9 @@ describe('M2.1 Invalid Login', () => {
         isActive: true,
       }),
     };
-    service = new AuthService(users, jwt, memberships, resolver, tenants);
+    service = new AuthService(
+      users, jwt, memberships, resolver, tenants, new LoginLimiter(),
+    );
   });
 
   it('rejects unknown users', async () => {
