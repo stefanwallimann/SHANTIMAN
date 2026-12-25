@@ -16,7 +16,7 @@ const DB = process.env.SHANTIMAN_IT_DB;
 const expected = 'shantiman_onboarding_it_20261218_185918';
 const marker = `b1c22v2-${randomUUID()}`;
 
-describe('B.1 C2.2 real PostgreSQL token rotation, isolated', () => {
+describe.skipIf(!DB)('B.1 C2.2 real PostgreSQL token rotation, isolated', () => {
   let ds: DataSource;
   let service: TenantInvitationService;
   let adminId: string;

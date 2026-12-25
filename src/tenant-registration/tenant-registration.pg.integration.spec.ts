@@ -15,7 +15,7 @@ import { Permission } from '../permissions/entities/permission.entity.js';
 const database = process.env.SHANTIMAN_IT_DB;
 const safe = /^shantiman_onboarding_it_[0-9]{8}_[0-9]{6}$/;
 
-describe('Tenant Registration PostgreSQL ISOLATED Integration', () => {
+describe.skipIf(!database)('Tenant Registration PostgreSQL ISOLATED Integration', () => {
   let ds: DataSource;
   let service: TenantRegistrationService;
   let businessRoleId: string;

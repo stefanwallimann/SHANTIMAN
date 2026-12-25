@@ -25,7 +25,7 @@ const ownerEmail = `http-owner-${randomUUID()}@example.invalid`;
 const seedEmail = `http-seed-${randomUUID()}@example.invalid`;
 const pass = 'ShantimanIsolatedE2E123!';
 
-describe('B.3.5 isolated HTTP E2E', () => {
+describe.skipIf(!database)('B.3.5 isolated HTTP E2E', () => {
   let ds: DataSource;
   let app: INestApplication;
   let base: string;

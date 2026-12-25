@@ -16,7 +16,7 @@ const expected = 'shantiman_onboarding_it_20261218_185918';
 const marker = `b4race-${randomUUID()}`;
 type AuthAccess = { authorizeDelivery(id: string, attempt: number): Promise<boolean> };
 
-describe('B4-B.3-B real PostgreSQL authorization versus rotation', () => {
+describe.skipIf(!process.env.SHANTIMAN_IT_DB)('B4-B.3-B real PostgreSQL authorization versus rotation', () => {
   let ds: DataSource;
   let rotation: TenantInvitationService;
   let auth: AuthAccess;
