@@ -225,6 +225,14 @@ describe('CourseResponsibilityService', () => {
       vi.spyOn(service, "findOwners").mockImplementation(async () => owners);
     });
 
+    let platformAdmin: boolean;
+
+    beforeEach(() => {
+      platformAdmin = false;
+      manager.query.mockImplementation(async (sql: string) =>
+        sql.includes("SUPER_ADMIN") && !platformAdmin ? [] : [{ id: "row" }]);
+    });
+
     const writes = () => manager.query.mock.calls.filter(
       ([sql]) => /^\s*(UPDATE|INSERT|DELETE)/.test(String(sql)),
     );
@@ -253,6 +261,23 @@ describe('CourseResponsibilityService', () => {
       ["remove", () => service.removeSecondaryOwner(tenantId, secondaryId)],
     ])("SECONDARY may not %s", async (_name, action) => {
       await expect(action()).rejects.toThrow("PRIMARY BUSINESS_OWNER required");
+      expect(writes()).toEqual([]);
+    });
+
+    it("does not hand PRIMARY over to a SUPER_ADMIN", async () => {
+      platformAdmin = true;
+      await expect(
+        service.transferPrimaryOwner(tenantId, ownerId, secondaryId),
+      ).rejects.toThrow("SUPER_ADMIN");
+      expect(writes()).toEqual([]);
+    });
+
+    it("does not appoint a SUPER_ADMIN", async () => {
+      owners = [both[0]];
+      platformAdmin = true;
+      await expect(
+        service.appointSecondaryOwner(tenantId, ownerId, trainerId),
+      ).rejects.toThrow("SUPER_ADMIN");
       expect(writes()).toEqual([]);
     });
 

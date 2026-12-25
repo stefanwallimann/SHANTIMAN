@@ -198,6 +198,7 @@ export class CourseResponsibilityService {
       if (!owners.some((owner) => owner.userId === newPrimaryUserId && owner.rank === "SECONDARY")) {
         throw new ConflictException("New PRIMARY must be the SECONDARY BUSINESS_OWNER");
       }
+      await this.assertNoPlatformAdmin(newPrimaryUserId, manager);
 
       // The unique index allows each rank once, so the actor's rank is cleared first.
       await this.setOwnerRank(tenantId, actorUserId, null, manager);
@@ -228,6 +229,7 @@ export class CourseResponsibilityService {
       if (members.length !== 1) {
         throw new NotFoundException("Studio membership not found");
       }
+      await this.assertNoPlatformAdmin(userId, manager);
 
       await manager.query(
         `INSERT INTO tenant_user_roles (tenant_id, user_id, role_id, owner_rank)
@@ -294,6 +296,20 @@ export class CourseResponsibilityService {
     }
 
     return owners;
+  }
+
+  /** A SUPER_ADMIN only gets platform sessions and could never act as an owner. */
+  private async assertNoPlatformAdmin(userId: string, manager: EntityManager): Promise<void> {
+    const admins: unknown[] = await manager.query(
+      `SELECT 1 FROM user_roles ur
+       INNER JOIN roles r ON r.id = ur."rolesId"
+       WHERE ur."usersId" = $1 AND r.name = 'SUPER_ADMIN'`,
+      [userId],
+    );
+
+    if (admins.length > 0) {
+      throw new ConflictException("SUPER_ADMIN cannot be BUSINESS_OWNER");
+    }
   }
 
   private async setOwnerRank(tenantId: string, userId: string, rank: OwnerRank | null, manager: EntityManager): Promise<void> {
