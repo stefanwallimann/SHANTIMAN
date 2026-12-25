@@ -52,6 +52,24 @@ describe(
     );
 
     it(
+      'uses the authenticated user id',
+      async () => {
+        const service = {
+          exportUserData: vi.fn(),
+          deleteMyAccount: vi.fn(),
+        };
+        const target = new GdprController(service as any);
+        const req = { user: { userId: 'user-1' } };
+
+        await target.exportData(req);
+        await target.deleteAccount(req);
+
+        expect(service.exportUserData).toHaveBeenCalledWith('user-1');
+        expect(service.deleteMyAccount).toHaveBeenCalledWith('user-1');
+      },
+    );
+
+    it(
       'should be defined',
       () => {
 

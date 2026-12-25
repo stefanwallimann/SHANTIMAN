@@ -1,4 +1,5 @@
 import {
+  Column,
   Entity,
   PrimaryColumn,
 } from 'typeorm';
@@ -22,4 +23,13 @@ export class TenantUserRole {
     type: 'uuid',
   })
   roleId!: string;
+
+  /** Set only for BUSINESS_OWNER; each rank exists once per studio. */
+  @Column({
+    name: 'owner_rank',
+    type: 'varchar',
+    length: 16,
+    nullable: true,
+  })
+  ownerRank?: 'PRIMARY' | 'SECONDARY' | null;
 }

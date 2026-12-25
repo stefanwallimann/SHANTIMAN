@@ -40,6 +40,7 @@ describe('TenantRegistrationService Paket B', () => {
     const tenant = f.written.find(row => row.entity === 'Tenant');
     expect(tenant?.args[1]).toMatchObject({ onboardingStatus: 'WAITING_FOR_APPROVAL', isActive: false });
     expect(f.written.map(x => x.entity)).toEqual(['User', 'TenantUser', 'TenantUserRole', 'Tenant', 'TenantInvitation']);
+    expect(f.written[2].args[0]).toMatchObject({ ownerRank: 'PRIMARY' });
     expect(JSON.stringify(f.written)).not.toContain(dto().password);
   });
   it('verweigert verwendete, abgelaufene oder widerrufene Einladungen ohne Schreibzugriff', async () => {

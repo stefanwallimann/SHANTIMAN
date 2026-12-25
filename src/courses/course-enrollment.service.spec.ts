@@ -41,10 +41,21 @@ describe('CourseEnrollment permissions', () => {
   });
   it("lists participants for BUSINESS_OWNER with tenant and course filter", async () => {
     const service = setup(["BUSINESS_OWNER"]);
-    const find = vi.fn().mockResolvedValue([{ id: "enrollment-1" }]);
+    const find = vi.fn().mockResolvedValue([
+      { id: "enrollment-1", userId: "u1" },
+      { id: "enrollment-2", userId: null },
+    ]);
     (service as any).enrollments = { find };
+    (service as any).dataSource = {
+      getRepository: () => ({
+        find: async () => [{ id: "u1", firstName: "Mia", lastName: "Muster" }],
+      }),
+    };
     const result = await service.listCourseParticipants("t", "c", "owner");
-    expect(result).toHaveLength(1);
+    expect(result).toMatchObject([
+      { id: "enrollment-1", firstName: "Mia", lastName: "Muster" },
+      { id: "enrollment-2", firstName: null, lastName: null },
+    ]);
     expect(find).toHaveBeenCalledWith({
       where: { tenantId: "t", courseId: "c" },
       order: { requestedAt: "ASC" },

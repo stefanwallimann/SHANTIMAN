@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { Repository, DataSource } from 'typeorm';
+import { Repository, DataSource, Not } from 'typeorm';
 
 import { CoursesService } from './courses.service.js';
 import { Course } from './entities/course.entity.js';
@@ -13,7 +13,8 @@ describe('CoursesService', () => {
   let resolver: { resolve: ReturnType<typeof vi.fn> };
   let repository: { find: ReturnType<typeof vi.fn>; findOne: ReturnType<typeof vi.fn>; save: ReturnType<typeof vi.fn> };
   let dataSource: { transaction: ReturnType<typeof vi.fn>; query: ReturnType<typeof vi.fn> };
-  let manager: { create: ReturnType<typeof vi.fn>; save: ReturnType<typeof vi.fn>; insert: ReturnType<typeof vi.fn> };
+  let manager: { create: ReturnType<typeof vi.fn>; save: ReturnType<typeof vi.fn>; insert: ReturnType<typeof vi.fn>; getRepository: ReturnType<typeof vi.fn> };
+  let enrollments: { update: ReturnType<typeof vi.fn> };
 
   beforeEach(() => {
     resolver = { resolve: vi.fn() };
@@ -26,7 +27,15 @@ describe('CoursesService', () => {
       create: vi.fn((_entity, values) => values),
       save: vi.fn(async (_entity, values) => ({ ...values, id: "course-1" })),
       insert: vi.fn().mockResolvedValue({}),
+      getRepository: vi.fn(entity => entity === Course
+        ? { createQueryBuilder: () => lockedCourse }
+        : enrollments),
     };
+    enrollments = { update: vi.fn() };
+    const lockedCourse: any = { getOne: () => repository.findOne() };
+    for (const method of ["setLock", "where", "andWhere"]) {
+      lockedCourse[method] = () => lockedCourse;
+    }
 
     service = new CoursesService(
       repository as unknown as Repository<Course>,
@@ -40,10 +49,10 @@ describe('CoursesService', () => {
     ['STAFF_MEMBER', true],
     ['MEMBER', false],
     ['GUEST_MEMBER', false],
-  ])('%s may view draft lessons: %s', async (role, expected) => {
+  ])('%s may view drafts: %s', async (role, expected) => {
     resolver.resolve.mockResolvedValue({ roles: [role], permissions: [] });
 
-    expect(await service.canViewDraftLessons(tenantId, actorId)).toBe(expected);
+    expect(await service.canViewDrafts(tenantId, actorId)).toBe(expected);
   });
 
   it('allows BUSINESS_OWNER to create courses', async () => {
@@ -127,7 +136,8 @@ describe('CoursesService', () => {
   it("lists only tenant courses", async () => {
     repository.find.mockResolvedValue([]);
 
-    await service.findAll(tenantId);
+    resolver.resolve.mockResolvedValue({ roles: ["BUSINESS_OWNER"], permissions: [] });
+    await service.findAll(tenantId, actorId);
 
     expect(repository.find).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -282,7 +292,45 @@ describe('CoursesService', () => {
     );
 
     expect(result.status).toBe("PUBLISHED");
-    expect(repository.save).toHaveBeenCalled();
+    expect(manager.save).toHaveBeenCalled();
+    expect(enrollments.update).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["CANCELLED", "Course cancelled"],
+    ["ARCHIVED", "Course archived"],
+  ] as const)("closes enrollments when course becomes %s", async (status, reason) => {
+    repository.findOne.mockResolvedValue({
+      id: "course-1", tenantId, status: "PUBLISHED",
+    });
+    resolver.resolve.mockResolvedValue({
+      roles: ["BUSINESS_OWNER"], permissions: [],
+    });
+
+    await service.changeStatus(tenantId, "course-1", actorId, status);
+
+    expect(enrollments.update).toHaveBeenCalledWith(
+      { tenantId, courseId: "course-1", status: "PENDING" },
+      expect.objectContaining({ status: "REJECTED", decisionReason: reason }),
+    );
+    expect(enrollments.update).toHaveBeenCalledWith(
+      { tenantId, courseId: "course-1", status: "APPROVED" },
+      expect.objectContaining({ status: "ENDED", endedByUserId: actorId }),
+    );
+  });
+
+  it("hides draft courses from members", async () => {
+    resolver.resolve.mockResolvedValue({ roles: ["MEMBER"], permissions: [] });
+    repository.find.mockResolvedValue([]);
+    repository.findOne.mockResolvedValue({ id: "course-1", status: "DRAFT" });
+
+    await service.findAll(tenantId, actorId);
+
+    expect(repository.find).toHaveBeenCalledWith(
+      expect.objectContaining({ where: { tenantId, status: Not("DRAFT") } }),
+    );
+    await expect(service.findVisible(tenantId, "course-1", actorId))
+      .rejects.toThrow("Course not found");
   });
 
   it("rejects invalid course status transition", async () => {
@@ -299,7 +347,7 @@ describe('CoursesService', () => {
       ),
     ).rejects.toThrow("Invalid course status transition");
 
-    expect(repository.save).not.toHaveBeenCalled();
+    expect(manager.save).not.toHaveBeenCalled();
   });
 
   it("rejects unauthorized course status change", async () => {
@@ -316,6 +364,6 @@ describe('CoursesService', () => {
       ),
     ).rejects.toThrow("Course management not permitted");
 
-    expect(repository.save).not.toHaveBeenCalled();
+    expect(manager.save).not.toHaveBeenCalled();
   });
 });

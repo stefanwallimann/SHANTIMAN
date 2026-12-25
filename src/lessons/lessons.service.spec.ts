@@ -24,7 +24,8 @@ describe('LessonsService', () => {
   let coursesService: {
     assertCanManageCourse: ReturnType<typeof vi.fn>;
     findOne: ReturnType<typeof vi.fn>;
-    canViewDraftLessons: ReturnType<typeof vi.fn>;
+    findVisible: ReturnType<typeof vi.fn>;
+    canViewDrafts: ReturnType<typeof vi.fn>;
   };
 
   beforeEach(() => {
@@ -38,7 +39,8 @@ describe('LessonsService', () => {
     coursesService = {
       assertCanManageCourse: vi.fn().mockResolvedValue({ id: courseId }),
       findOne: vi.fn().mockResolvedValue({ id: courseId }),
-      canViewDraftLessons: vi.fn().mockResolvedValue(true),
+      findVisible: vi.fn().mockResolvedValue({ id: courseId }),
+      canViewDrafts: vi.fn().mockResolvedValue(true),
     };
 
     manager = {
@@ -119,7 +121,7 @@ describe('LessonsService', () => {
   });
 
   it("hides draft lessons from members in the list", async () => {
-    coursesService.canViewDraftLessons.mockResolvedValue(false);
+    coursesService.canViewDrafts.mockResolvedValue(false);
     repository.find.mockResolvedValue([]);
 
     await service.findAll(tenantId, courseId, actorId);
@@ -131,8 +133,18 @@ describe('LessonsService', () => {
     );
   });
 
+  it("hides lessons of a draft course from members", async () => {
+    coursesService.findVisible.mockRejectedValue(new Error("Course not found"));
+
+    await expect(service.findAll(tenantId, courseId, actorId))
+      .rejects.toThrow("Course not found");
+    await expect(service.findVisible(tenantId, courseId, "lesson-1", actorId))
+      .rejects.toThrow("Course not found");
+    expect(repository.find).not.toHaveBeenCalled();
+  });
+
   it("hides a single draft lesson from members", async () => {
-    coursesService.canViewDraftLessons.mockResolvedValue(false);
+    coursesService.canViewDrafts.mockResolvedValue(false);
     repository.findOne.mockResolvedValue({ id: "lesson-1", status: "DRAFT" });
 
     await expect(
@@ -146,7 +158,7 @@ describe('LessonsService', () => {
       service.findVisible(tenantId, courseId, "lesson-1", actorId),
     ).resolves.toMatchObject({ id: "lesson-1" });
 
-    coursesService.canViewDraftLessons.mockResolvedValue(false);
+    coursesService.canViewDrafts.mockResolvedValue(false);
     repository.findOne.mockResolvedValue({ id: "lesson-1", status: "SCHEDULED" });
     await expect(
       service.findVisible(tenantId, courseId, "lesson-1", actorId),

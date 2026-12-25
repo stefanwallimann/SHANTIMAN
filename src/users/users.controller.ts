@@ -4,14 +4,12 @@ import {
   Controller,
   Get,
   Patch,
-  Post,
   Req,
   UseGuards,
   UnauthorizedException,
 } from '@nestjs/common';
 
 import { UsersService } from './users.service.js';
-import { CreateUserDto } from './dto/create-user.dto.js';
 
 import { JwtAuthGuard }
   from '../auth/guards/jwt-auth.guard.js';
@@ -34,8 +32,8 @@ export class UsersController {
   )
   @Permissions('users.read')
   @Get()
-  async findAll() {
-    return this.usersService.findAll();
+  async findAll(@Req() req: { user: { tenantId: string | null } }) {
+    return this.usersService.findAll(req.user.tenantId);
   }
 
 
@@ -60,14 +58,5 @@ export class UsersController {
     const userId = req.user?.userId;
     if (!userId) throw new UnauthorizedException();
     return this.usersService.updateMyProfile(userId, dto);
-  }
-
-  @Post()
-  async create(
-    @Body() createUserDto: CreateUserDto,
-  ) {
-    return this.usersService.create(
-      createUserDto,
-    );
   }
 }

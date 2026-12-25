@@ -15,6 +15,7 @@ describe('UsersController', () => {
   beforeEach(async () => {
     usersService = {
       findById: vi.fn(),
+      findAll: vi.fn(),
     };
 
     const module =
@@ -37,6 +38,11 @@ describe('UsersController', () => {
 
   it('should be defined', () => {
     expect(controller).toBeDefined();
+  });
+
+  it('lists users for the tenant of the session', async () => {
+    await controller.findAll({ user: { tenantId: 'tenant-1' } });
+    expect(usersService.findAll).toHaveBeenCalledWith('tenant-1');
   });
 
   it(

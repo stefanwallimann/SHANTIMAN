@@ -248,6 +248,16 @@ describe('M3-P1 Custom Studio Role Security', () => {
       });
     });
 
+    it('keeps MEMBER access', async () => {
+      assignments.find.mockResolvedValue([{ roleId: 'member-role' }]);
+      roles.find.mockResolvedValue([
+        { ...owner, id: 'member-role', name: 'MEMBER' },
+      ]);
+
+      expect((await resolver.resolve(tenantId, userId)).roles)
+        .toEqual(['MEMBER']);
+    });
+
     it('gives other roles no access', async () => {
       assignments.find.mockResolvedValue([{ roleId: 'staff-role' }]);
       roles.find.mockResolvedValue([staff]);

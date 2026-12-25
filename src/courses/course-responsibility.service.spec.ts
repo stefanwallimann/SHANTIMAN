@@ -7,6 +7,7 @@ describe('CourseResponsibilityService', () => {
   const courseId = 'course-1';
   const ownerId = 'owner-1';
   const trainerId = 'trainer-1';
+  const secondaryId = 'owner-2';
 
   let service: CourseResponsibilityService;
   let manager: { query: ReturnType<typeof vi.fn> };
@@ -20,7 +21,10 @@ describe('CourseResponsibilityService', () => {
 
     service = new CourseResponsibilityService(dataSource);
 
-    vi.spyOn(service, 'getBusinessOwnerId').mockResolvedValue(ownerId);
+    vi.spyOn(service, 'getPrimaryOwnerId').mockResolvedValue(ownerId);
+    vi.spyOn(service, 'isBusinessOwner').mockImplementation(
+      async (_tenant, userId) => userId === ownerId || userId === secondaryId,
+    );
     vi.spyOn(service, 'isStaffMember').mockResolvedValue(true);
     vi.spyOn(service, 'isCourseTrainer').mockResolvedValue(true);
 
@@ -44,6 +48,14 @@ describe('CourseResponsibilityService', () => {
 
     expect(service.isStaffMember).not.toHaveBeenCalled();
     expect(service.isCourseTrainer).not.toHaveBeenCalled();
+    expect(manager.query).toHaveBeenCalledTimes(2);
+  });
+
+  it('allows the SECONDARY owner to transfer responsibility', async () => {
+    await service.transferCourseResponsibility(
+      tenantId, courseId, secondaryId, ownerId,
+    );
+
     expect(manager.query).toHaveBeenCalledTimes(2);
   });
 
@@ -108,13 +120,25 @@ describe('CourseResponsibilityService', () => {
       .mockResolvedValueOnce([])
       .mockResolvedValueOnce([])
       .mockResolvedValueOnce([])
-      .mockResolvedValueOnce([{ user_id: trainerId }]);
+      .mockResolvedValueOnce([[{ user_id: trainerId }], 1]);
 
     await service.removeStaffMemberFromStudio(
       tenantId, ownerId, trainerId,
     );
 
     expect(manager.query).toHaveBeenCalledTimes(5);
+  });
+
+  it("staff removal fails when no role assignment was deleted", async () => {
+    manager.query.mockResolvedValueOnce([{ user_id: trainerId }])
+      .mockResolvedValueOnce([])
+      .mockResolvedValueOnce([])
+      .mockResolvedValueOnce([])
+      .mockResolvedValueOnce([[], 0]);
+
+    await expect(
+      service.removeStaffMemberFromStudio(tenantId, ownerId, trainerId),
+    ).rejects.toThrow("STAFF_MEMBER removal failed");
   });
 
   it("staff removal rejects missing membership", async () => {
@@ -144,6 +168,14 @@ describe('CourseResponsibilityService', () => {
       service.removeStaffMemberFromStudio(
         tenantId, ownerId, ownerId,
       ),
+    ).rejects.toThrow("BUSINESS_OWNER");
+
+    expect(manager.query).not.toHaveBeenCalled();
+  });
+
+  it("staff removal rejects the SECONDARY owner as target", async () => {
+    await expect(
+      service.removeStaffMemberFromStudio(tenantId, ownerId, secondaryId),
     ).rejects.toThrow("BUSINESS_OWNER");
 
     expect(manager.query).not.toHaveBeenCalled();
@@ -182,59 +214,75 @@ describe('CourseResponsibilityService', () => {
     ).toBe(false);
   });
 
-  it("owner transfer succeeds", async () => {
-    manager.query
-      .mockResolvedValueOnce([{ id: tenantId }])
-      .mockResolvedValueOnce([{ user_id: trainerId }])
-      .mockResolvedValueOnce([{ id: "role-1" }])
-      .mockResolvedValueOnce([])
-      .mockResolvedValueOnce([])
-      .mockResolvedValueOnce([]);
+  describe("owner ranks", () => {
+    const owner = (userId: string, rank: "PRIMARY" | "SECONDARY") =>
+      ({ userId, firstName: "A", lastName: "B", rank });
+    const both = [owner(ownerId, "PRIMARY"), owner(secondaryId, "SECONDARY")];
+    let owners: ReturnType<typeof owner>[];
 
-    await service.transferBusinessOwner(tenantId, ownerId, trainerId);
+    beforeEach(() => {
+      owners = both;
+      vi.spyOn(service, "findOwners").mockImplementation(async () => owners);
+    });
 
-    expect(manager.query).toHaveBeenCalledTimes(6);
-  });
+    const writes = () => manager.query.mock.calls.filter(
+      ([sql]) => /^\s*(UPDATE|INSERT|DELETE)/.test(String(sql)),
+    );
 
-  it("owner transfer rejects missing successor membership", async () => {
-    manager.query
-      .mockResolvedValueOnce([{ id: tenantId }])
-      .mockResolvedValueOnce([]);
+    it("swaps PRIMARY and SECONDARY and moves the courses", async () => {
+      await service.transferPrimaryOwner(tenantId, ownerId, secondaryId);
 
-    await expect(
-      service.transferBusinessOwner(tenantId, ownerId, trainerId),
-    ).rejects.toThrow("New owner is not a studio member");
+      expect(writes().map(([, params]) => params)).toEqual([
+        [null, tenantId, ownerId],
+        ["PRIMARY", tenantId, secondaryId],
+        ["SECONDARY", tenantId, ownerId],
+        [secondaryId, tenantId, ownerId],
+      ]);
+    });
 
-    expect(manager.query).toHaveBeenCalledTimes(2);
-  });
+    it("hands PRIMARY over to the SECONDARY only", async () => {
+      await expect(
+        service.transferPrimaryOwner(tenantId, ownerId, trainerId),
+      ).rejects.toThrow("SECONDARY");
+      expect(writes()).toEqual([]);
+    });
 
-  it("owner transfer rejects invalid current owner", async () => {
-    manager.query.mockResolvedValueOnce([{ id: tenantId }]);
+    it.each([
+      ["transfer", () => service.transferPrimaryOwner(tenantId, secondaryId, ownerId)],
+      ["appoint", () => service.appointSecondaryOwner(tenantId, secondaryId, trainerId)],
+      ["remove", () => service.removeSecondaryOwner(tenantId, secondaryId)],
+    ])("SECONDARY may not %s", async (_name, action) => {
+      await expect(action()).rejects.toThrow("PRIMARY BUSINESS_OWNER required");
+      expect(writes()).toEqual([]);
+    });
 
-    await expect(
-      service.transferBusinessOwner(tenantId, trainerId, ownerId),
-    ).rejects.toThrow("Invalid BUSINESS_OWNER transfer");
+    it("rejects a third owner", async () => {
+      await expect(
+        service.appointSecondaryOwner(tenantId, ownerId, trainerId),
+      ).rejects.toThrow("already has a SECONDARY");
+    });
 
-    expect(manager.query).toHaveBeenCalledTimes(1);
-  });
+    it("appoints a studio member", async () => {
+      owners = [both[0]];
+      await service.appointSecondaryOwner(tenantId, ownerId, trainerId);
+      expect(writes()).toHaveLength(1);
+    });
 
-  it("owner transfer aborts on insert failure", async () => {
-    manager.query
-      .mockResolvedValueOnce([{ id: tenantId }])
-      .mockResolvedValueOnce([{ user_id: trainerId }])
-      .mockResolvedValueOnce([{ id: "role-1" }])
-      .mockResolvedValueOnce([])
-      .mockRejectedValueOnce(new Error("Owner insert failed"));
+    it("rejects someone outside the studio", async () => {
+      owners = [both[0]];
+      manager.query.mockResolvedValueOnce([{ id: tenantId }]).mockResolvedValueOnce([]);
+      await expect(
+        service.appointSecondaryOwner(tenantId, ownerId, trainerId),
+      ).rejects.toThrow("Studio membership not found");
+      expect(writes()).toEqual([]);
+    });
 
-    await expect(
-      service.transferBusinessOwner(tenantId, ownerId, trainerId),
-    ).rejects.toThrow("Owner insert failed");
-
-    expect(manager.query).toHaveBeenCalledTimes(5);
-    expect(
-      manager.query.mock.calls.some(
-        ([sql]) => String(sql).includes("UPDATE courses"),
-      ),
-    ).toBe(false);
+    it("removes the SECONDARY and gives its courses to the PRIMARY", async () => {
+      await service.removeSecondaryOwner(tenantId, ownerId);
+      expect(writes().map(([, params]) => params)).toEqual([
+        [ownerId, tenantId, secondaryId],
+        [tenantId, secondaryId],
+      ]);
+    });
   });
 });

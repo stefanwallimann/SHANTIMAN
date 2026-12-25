@@ -33,6 +33,14 @@ import {
 } from './dto/create-purchase.dto.js';
 
 import {
+  RolesGuard,
+} from '../auth/guards/roles.guard.js';
+
+import {
+  Roles,
+} from '../auth/decorators/roles.decorator.js';
+
+import {
   TenantContextGuard,
 } from '../auth/guards/tenant-context.guard.js';
 
@@ -42,7 +50,9 @@ import {
 @UseGuards(
   JwtAuthGuard,
   TenantContextGuard,
+  RolesGuard,
 )
+@Roles('BUSINESS_OWNER')
 export class BillingController {
 
   constructor(

@@ -45,11 +45,27 @@ describe(
         ]);
 
         const users =
-          await service.findAll();
+          await service.findAll(null);
 
         expect(
           users[0].passwordHash,
         ).toBeUndefined();
+        expect(
+          repository.find.mock.calls[0][0].where,
+        ).toEqual({});
+      },
+    );
+
+    it(
+      'findAll limits a studio session to its members',
+      async () => {
+        repository.find.mockResolvedValue([]);
+
+        await service.findAll('tenant-1');
+
+        const { id } = repository.find.mock.calls[0][0].where;
+        expect(id.getSql('u.id')).toContain('tenant_users');
+        expect(id.objectLiteralParameters).toEqual({ tenantId: 'tenant-1' });
       },
     );
 

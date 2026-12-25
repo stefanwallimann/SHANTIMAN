@@ -5,6 +5,9 @@ import { CourseEnrollmentService } from './course-enrollment.service.js';
 import { CoursesController } from './courses.controller.js';
 import { CourseEnrollmentsController } from './course-enrollments.controller.js';
 import { CourseResponsibilityService } from './course-responsibility.service.js';
+import { CourseTrainersService } from './course-trainers.service.js';
+import { CourseTrainersController } from './course-trainers.controller.js';
+import { StudioOwnersController } from './studio-owners.controller.js';
 import { TypeOrmModule } from '@nestjs/typeorm';
 
 import { Course } from './entities/course.entity.js';
@@ -16,8 +19,8 @@ import { CourseEnrollment } from './entities/course-enrollment.entity.js';
     AuthModule,
     TypeOrmModule.forFeature([Course, CourseTrainer, CourseEnrollment]),
   ],
-  controllers: [CoursesController, CourseEnrollmentsController],
-  providers: [CourseResponsibilityService, CoursesService, CourseEnrollmentService],
+  controllers: [CoursesController, CourseEnrollmentsController, CourseTrainersController, StudioOwnersController],
+  providers: [CourseResponsibilityService, CoursesService, CourseEnrollmentService, CourseTrainersService],
   exports: [
     TypeOrmModule,
     CoursesService,

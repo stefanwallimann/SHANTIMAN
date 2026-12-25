@@ -1,13 +1,19 @@
 import { Injectable, ForbiddenException, BadRequestException, ConflictException, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository, DataSource } from 'typeorm';
+import { Repository, DataSource, In } from 'typeorm';
 
 import { CourseEnrollment } from './entities/course-enrollment.entity.js';
 import { Course } from './entities/course.entity.js';
+import { User } from '../users/entities/user.entity.js';
 import { TenantUser } from '../tenants/entities/tenant-user.entity.js';
 import { assertEnrollmentStatusTransition, EnrollmentStatus } from './course-enrollment-status.rules.js';
 import { CoursesService } from './courses.service.js';
 import { TenantRoleResolverService } from '../auth/tenant-role-resolver.service.js';
+
+export type CourseParticipant = CourseEnrollment & {
+  firstName: string | null;
+  lastName: string | null;
+};
 
 @Injectable()
 export class CourseEnrollmentService {
@@ -166,6 +172,10 @@ export class CourseEnrollmentService {
         locked.status as EnrollmentStatus, 'APPROVED',
       );
 
+      if (course.status !== 'PUBLISHED') {
+        throw new BadRequestException('Course is not open for enrollment');
+      }
+
       const approved = await repo.count({
         where: {
           tenantId,
@@ -261,6 +271,9 @@ export class CourseEnrollmentService {
 
       if (!course) throw new NotFoundException('Course not found');
 
+      if (course.status === 'ARCHIVED' || course.status === 'CANCELLED') {
+        throw new BadRequestException('Course is closed');
+      }
 
       const membership = await manager.getRepository(TenantUser).findOne({
         where: { tenantId, userId },
@@ -355,11 +368,37 @@ export class CourseEnrollmentService {
 
   async listCourseParticipants(
     tenantId: string, courseId: string, actorId: string,
-  ): Promise<CourseEnrollment[]> {
+  ): Promise<CourseParticipant[]> {
     await this.assertCanDecide(tenantId, courseId, actorId);
-    return this.enrollments.find({
+    const enrollments = await this.enrollments.find({
       where: { tenantId, courseId },
       order: { requestedAt: "ASC" },
+    });
+
+    const userIds = [
+      ...new Set(enrollments.flatMap(({ userId }) => userId ?? [])),
+    ];
+
+    if (userIds.length === 0) {
+      return enrollments.map(
+        enrollment => ({ ...enrollment, firstName: null, lastName: null }),
+      );
+    }
+
+    const users = await this.dataSource.getRepository(User).find({
+      select: { id: true, firstName: true, lastName: true },
+      where: { id: In(userIds) },
+    });
+    const byId = new Map(users.map(user => [user.id, user]));
+
+    return enrollments.map(enrollment => {
+      const user = byId.get(enrollment.userId ?? '');
+
+      return {
+        ...enrollment,
+        firstName: user?.firstName ?? null,
+        lastName: user?.lastName ?? null,
+      };
     });
   }
 

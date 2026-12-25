@@ -28,16 +28,20 @@ export class CoursesController {
   }
 
   @Get()
-  findAll(@TenantId() tenantId: string) {
-    return this.service.findAll(tenantId);
+  findAll(
+    @TenantId() tenantId: string,
+    @UserId() actorId: string,
+  ) {
+    return this.service.findAll(tenantId, actorId);
   }
 
   @Get(':courseId')
   findOne(
     @TenantId() tenantId: string,
     @Param('courseId') courseId: string,
+    @UserId() actorId: string,
   ) {
-    return this.service.findOne(tenantId, courseId);
+    return this.service.findVisible(tenantId, courseId, actorId);
   }
 
   @Patch(':courseId')

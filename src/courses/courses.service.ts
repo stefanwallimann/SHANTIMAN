@@ -1,8 +1,9 @@
 import { Injectable, ForbiddenException, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository, DataSource } from 'typeorm';
+import { Repository, DataSource, Not } from 'typeorm';
 
 import { Course } from './entities/course.entity.js';
+import { CourseEnrollment } from './entities/course-enrollment.entity.js';
 import { CourseTrainer } from './entities/course-trainer.entity.js';
 import { CreateCourseDto } from './dto/create-course.dto.js';
 import { UpdateCourseDto } from './dto/update-course.dto.js';
@@ -72,9 +73,14 @@ export class CoursesService {
     });
   }
 
-  async findAll(tenantId: string): Promise<Course[]> {
+  async findAll(tenantId: string, actorUserId: string): Promise<Course[]> {
+    const canViewDrafts = await this.canViewDrafts(tenantId, actorUserId);
+
     return this.courses.find({
-      where: { tenantId },
+      where: {
+        tenantId,
+        ...(canViewDrafts ? {} : { status: Not("DRAFT") }),
+      },
       order: { createdAt: "DESC" },
     });
   }
@@ -91,7 +97,24 @@ export class CoursesService {
     return course;
   }
 
-  async canViewDraftLessons(
+  async findVisible(
+    tenantId: string,
+    courseId: string,
+    actorUserId: string,
+  ): Promise<Course> {
+    const course = await this.findOne(tenantId, courseId);
+
+    if (
+      course.status === "DRAFT" &&
+      !(await this.canViewDrafts(tenantId, actorUserId))
+    ) {
+      throw new NotFoundException("Course not found");
+    }
+
+    return course;
+  }
+
+  async canViewDrafts(
     tenantId: string,
     actorUserId: string,
   ): Promise<boolean> {
@@ -179,16 +202,48 @@ export class CoursesService {
     actorUserId: string,
     nextStatus: CourseStatus,
   ): Promise<Course> {
-    const course = await this.assertCanManageCourse(
-      tenantId, courseId, actorUserId,
-    );
+    await this.assertCanManageCourse(tenantId, courseId, actorUserId);
 
-    assertCourseStatusTransition(
-      course.status as CourseStatus,
-      nextStatus,
-    );
+    return this.dataSource.transaction(async (manager) => {
+      const course = await manager.getRepository(Course)
+        .createQueryBuilder("course")
+        .setLock("pessimistic_write")
+        .where("course.tenantId = :tenantId", { tenantId })
+        .andWhere("course.id = :courseId", { courseId })
+        .getOne();
 
-    course.status = nextStatus;
-    return this.courses.save(course);
+      if (!course) throw new NotFoundException("Course not found");
+
+      assertCourseStatusTransition(
+        course.status as CourseStatus,
+        nextStatus,
+      );
+
+      course.status = nextStatus;
+      const saved = await manager.save(Course, course);
+
+      if (nextStatus === "CANCELLED" || nextStatus === "ARCHIVED") {
+        const enrollments = manager.getRepository(CourseEnrollment);
+        const now = new Date();
+
+        await enrollments.update(
+          { tenantId, courseId, status: "PENDING" },
+          {
+            status: "REJECTED",
+            decidedAt: now,
+            decidedByUserId: actorUserId,
+            decisionReason: nextStatus === "CANCELLED"
+              ? "Course cancelled"
+              : "Course archived",
+          },
+        );
+        await enrollments.update(
+          { tenantId, courseId, status: "APPROVED" },
+          { status: "ENDED", endedAt: now, endedByUserId: actorUserId },
+        );
+      }
+
+      return saved;
+    });
   }
 }

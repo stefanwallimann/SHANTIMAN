@@ -214,6 +214,16 @@ describe('CourseEnrollment decisions', () => {
     expect(updateQuery.execute).toHaveBeenCalledOnce();
   });
 
+  it('prevents approval while the course is a draft', async () => {
+    const { service, repo } = setup({
+      enrollment: { id: 'e', courseId: 'c', status: 'PENDING' },
+      status: 'DRAFT', roles: ['BUSINESS_OWNER'],
+    });
+    await expect(service.approveEnrollment('t', 'e', 'owner'))
+      .rejects.toThrow('Course is not open for enrollment');
+    expect(repo.save).not.toHaveBeenCalled();
+  });
+
   it('prevents approval at full capacity', async () => {
     const { service } = setup({
       roles: ['BUSINESS_OWNER'],

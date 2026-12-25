@@ -166,7 +166,7 @@ export class TenantRoleResolverService {
   }
 
   /**
-   * Without an active studio a BUSINESS_OWNER is a plain MEMBER.
+   * Without an active studio BUSINESS_OWNER and MEMBER are plain MEMBERs.
    * All other roles have no access.
    */
   private async resolveForInactiveTenant(
@@ -175,7 +175,9 @@ export class TenantRoleResolverService {
   ) {
     if (
       !tenant ||
-      !roleNames.includes('BUSINESS_OWNER')
+      !roleNames.some(
+        name => name === 'BUSINESS_OWNER' || name === 'MEMBER',
+      )
     ) {
       return { roles: [], permissions: [] };
     }

@@ -33,7 +33,7 @@ export class GdprController {
 
     return this.gdprService
       .deleteMyAccount(
-        req.user.sub,
+        req.user.userId,
       );
   }
 
@@ -45,7 +45,7 @@ export class GdprController {
 
     return this.gdprService
       .exportUserData(
-        req.user.sub,
+        req.user.userId,
       );
   }
 }

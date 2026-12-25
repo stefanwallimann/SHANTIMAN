@@ -55,9 +55,9 @@ export class LessonsService {
     courseId: string,
     actorUserId: string,
   ): Promise<Lesson[]> {
-    await this.coursesService.findOne(tenantId, courseId);
+    await this.coursesService.findVisible(tenantId, courseId, actorUserId);
 
-    const canViewDrafts = await this.coursesService.canViewDraftLessons(
+    const canViewDrafts = await this.coursesService.canViewDrafts(
       tenantId, actorUserId,
     );
 
@@ -77,11 +77,12 @@ export class LessonsService {
     lessonId: string,
     actorUserId: string,
   ): Promise<Lesson> {
+    await this.coursesService.findVisible(tenantId, courseId, actorUserId);
     const lesson = await this.findOne(tenantId, courseId, lessonId);
 
     if (
       lesson.status === "DRAFT" &&
-      !(await this.coursesService.canViewDraftLessons(tenantId, actorUserId))
+      !(await this.coursesService.canViewDrafts(tenantId, actorUserId))
     ) {
       throw new NotFoundException("Lesson not found");
     }

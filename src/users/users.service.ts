@@ -2,7 +2,7 @@ import { Injectable, NotFoundException, BadRequestException } from '@nestjs/comm
 import { InjectRepository } from '@nestjs/typeorm';
 
 import * as bcrypt from 'bcrypt';
-import { Repository } from 'typeorm';
+import { Raw, Repository } from 'typeorm';
 
 import { User } from './entities/user.entity.js';
 import { CreateUserDto } from './dto/create-user.dto.js';
@@ -15,8 +15,15 @@ export class UsersService {
     private readonly usersRepository: Repository<User>,
   ) {}
 
-  async findAll() {
+  /** Studio sessions only see members of their studio; null is a platform session. */
+  async findAll(tenantId: string | null) {
     const users = await this.usersRepository.find({
+      where: tenantId === null ? {} : {
+        id: Raw(
+          (column) => `${column} IN (SELECT user_id FROM tenant_users WHERE tenant_id = :tenantId)`,
+          { tenantId },
+        ),
+      },
       relations: {
         roles: {
           permissions: true,

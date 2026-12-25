@@ -83,6 +83,7 @@ export class TenantRegistrationService {
         await manager.getRepository(TenantUser).save({ tenantId: invitation.tenant_id, userId: user.id });
         await manager.getRepository(TenantUserRole).save({
           tenantId: invitation.tenant_id, userId: user.id, roleId: invitation.role_id,
+          ownerRank: 'PRIMARY',
         });
         await manager.getRepository(Tenant).update({ id: invitation.tenant_id }, {
           email: dto.studioEmail.trim().toLowerCase(),
