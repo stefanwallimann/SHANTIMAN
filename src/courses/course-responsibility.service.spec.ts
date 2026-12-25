@@ -126,7 +126,72 @@ describe('CourseResponsibilityService', () => {
       tenantId, ownerId, trainerId,
     );
 
-    expect(manager.query).toHaveBeenCalledTimes(5);
+    expect(manager.query).toHaveBeenCalledTimes(7);
+    const [customRoles, member] = manager.query.mock.calls.slice(5);
+    expect(customRoles[0]).toContain("is_system_role = false");
+    expect(customRoles[1]).toEqual([tenantId, trainerId]);
+    expect(member[0]).toContain("name = 'MEMBER'");
+    expect(member[1]).toEqual([tenantId, trainerId]);
+  });
+
+  describe("staff appointment", () => {
+    let platformAdmin: boolean;
+
+    beforeEach(() => {
+      platformAdmin = false;
+      vi.mocked(service.isStaffMember).mockResolvedValue(false);
+      manager.query.mockImplementation(async (sql: string) =>
+        sql.includes("SUPER_ADMIN") && !platformAdmin ? [] : [{ user_id: trainerId }]);
+    });
+
+    const inserts = () => manager.query.mock.calls.filter(
+      ([sql]) => String(sql).includes("INSERT"),
+    );
+
+    it.each([ownerId, secondaryId])("%s may appoint a member", async (actor) => {
+      await service.appointStaffMember(tenantId, actor, trainerId);
+      expect(inserts()).toHaveLength(1);
+      expect(inserts()[0][0]).toContain("name = 'STAFF_MEMBER'");
+      expect(inserts()[0][1]).toEqual([tenantId, trainerId]);
+    });
+
+    it("rejects a non-owner", async () => {
+      await expect(
+        service.appointStaffMember(tenantId, trainerId, trainerId),
+      ).rejects.toThrow("BUSINESS_OWNER required");
+      expect(manager.query).not.toHaveBeenCalled();
+    });
+
+    it("rejects someone outside the studio", async () => {
+      manager.query.mockResolvedValueOnce([]);
+      await expect(
+        service.appointStaffMember(tenantId, ownerId, trainerId),
+      ).rejects.toThrow("Studio membership not found");
+      expect(inserts()).toEqual([]);
+    });
+
+    it("rejects an owner as target", async () => {
+      await expect(
+        service.appointStaffMember(tenantId, ownerId, secondaryId),
+      ).rejects.toThrow("BUSINESS_OWNER cannot be");
+      expect(inserts()).toEqual([]);
+    });
+
+    it("rejects an existing STAFF_MEMBER", async () => {
+      vi.mocked(service.isStaffMember).mockResolvedValue(true);
+      await expect(
+        service.appointStaffMember(tenantId, ownerId, trainerId),
+      ).rejects.toThrow("already STAFF_MEMBER");
+      expect(inserts()).toEqual([]);
+    });
+
+    it("rejects a SUPER_ADMIN", async () => {
+      platformAdmin = true;
+      await expect(
+        service.appointStaffMember(tenantId, ownerId, trainerId),
+      ).rejects.toThrow("SUPER_ADMIN");
+      expect(inserts()).toEqual([]);
+    });
   });
 
   it("staff removal fails when no role assignment was deleted", async () => {

@@ -10,6 +10,8 @@ export interface StudioOwner {
   rank: OwnerRank | null;
 }
 
+export type StudioStaffMember = Pick<StudioOwner, "userId" | "firstName" | "lastName">;
+
 @Injectable()
 export class CourseResponsibilityService {
   constructor(
@@ -127,6 +129,62 @@ export class CourseResponsibilityService {
     });
   }
 
+  /** Owners are left out: they are managed through their owner role. */
+  async findStaff(tenantId: string): Promise<StudioStaffMember[]> {
+    return this.dataSource.manager.query(
+      `SELECT tur.user_id AS "userId", u."firstName", u."lastName"
+       FROM tenant_user_roles tur
+       INNER JOIN tenant_users tu
+         ON tu.tenant_id = tur.tenant_id
+        AND tu.user_id = tur.user_id
+       INNER JOIN roles r ON r.id = tur.role_id
+       INNER JOIN users u ON u.id = tur.user_id
+       WHERE tur.tenant_id = $1
+         AND r.name = 'STAFF_MEMBER'
+         AND r.is_system_role = true
+         AND NOT EXISTS (
+           SELECT 1 FROM tenant_user_roles owner_tur
+           INNER JOIN roles owner_role ON owner_role.id = owner_tur.role_id
+           WHERE owner_tur.tenant_id = tur.tenant_id
+             AND owner_tur.user_id = tur.user_id
+             AND owner_role.name = 'BUSINESS_OWNER'
+         )
+       ORDER BY u."lastName", u."firstName"`,
+      [tenantId],
+    );
+  }
+
+  /** Both owners may appoint staff. Existing roles of the user are kept. */
+  async appointStaffMember(tenantId: string, actorUserId: string, userId: string): Promise<void> {
+    await this.dataSource.transaction(async (manager) => {
+      if (!(await this.isBusinessOwner(tenantId, actorUserId, manager))) {
+        throw new ForbiddenException("BUSINESS_OWNER required");
+      }
+      await this.lockMembership(tenantId, userId, manager);
+
+      if (await this.isBusinessOwner(tenantId, userId, manager)) {
+        throw new ConflictException("BUSINESS_OWNER cannot be appointed STAFF_MEMBER");
+      }
+      if (await this.isStaffMember(tenantId, userId, manager)) {
+        throw new ConflictException("User is already STAFF_MEMBER");
+      }
+      await this.assertNoPlatformAdmin(userId, manager);
+
+      await manager.query(
+        `INSERT INTO tenant_user_roles (tenant_id, user_id, role_id)
+         SELECT $1, $2, id FROM roles
+         WHERE name = 'STAFF_MEMBER'
+           AND tenant_id IS NULL
+           AND is_system_role = true`,
+        [tenantId, userId],
+      );
+    });
+  }
+
+  /**
+   * Also removes trainer assignments and custom studio roles, so nothing comes
+   * back on a later re-appointment. Responsible courses go to the PRIMARY.
+   */
   async removeStaffMemberFromStudio(
     tenantId: string,
     actorUserId: string,
@@ -140,16 +198,7 @@ export class CourseResponsibilityService {
         throw new ForbiddenException("BUSINESS_OWNER required");
       }
 
-      const membership: Array<{ user_id: string }> = await manager.query(
-        `SELECT user_id FROM tenant_users
-         WHERE tenant_id = $1 AND user_id = $2
-         FOR UPDATE`,
-        [tenantId, targetUserId],
-      );
-
-      if (membership.length !== 1) {
-        throw new NotFoundException("Studio membership not found");
-      }
+      await this.lockMembership(tenantId, targetUserId, manager);
 
       if (!(await this.isStaffMember(tenantId, targetUserId, manager))) {
         throw new NotFoundException("STAFF_MEMBER assignment not found");
@@ -187,6 +236,17 @@ export class CourseResponsibilityService {
       if (removed.length !== 1) {
         throw new ConflictException("STAFF_MEMBER removal failed");
       }
+
+      await manager.query(
+        `DELETE FROM tenant_user_roles
+         WHERE tenant_id = $1 AND user_id = $2
+           AND role_id IN (
+             SELECT id FROM roles
+             WHERE tenant_id = $1 AND is_system_role = false
+           )`,
+        [tenantId, targetUserId],
+      );
+      await this.ensureSystemRole(tenantId, targetUserId, manager);
     });
   }
 
@@ -219,16 +279,7 @@ export class CourseResponsibilityService {
         throw new ConflictException("PRIMARY cannot be SECONDARY");
       }
 
-      const members: Array<{ user_id: string }> = await manager.query(
-        `SELECT user_id FROM tenant_users
-         WHERE tenant_id = $1 AND user_id = $2
-         FOR UPDATE`,
-        [tenantId, userId],
-      );
-
-      if (members.length !== 1) {
-        throw new NotFoundException("Studio membership not found");
-      }
+      await this.lockMembership(tenantId, userId, manager);
       await this.assertNoPlatformAdmin(userId, manager);
 
       await manager.query(
@@ -261,21 +312,39 @@ export class CourseResponsibilityService {
          WHERE tenant_id = $1 AND user_id = $2 AND owner_rank = 'SECONDARY'`,
         [tenantId, secondary.userId],
       );
-      await manager.query(
-        `INSERT INTO tenant_user_roles (tenant_id, user_id, role_id)
-         SELECT $1, $2, id FROM roles
-         WHERE name = 'MEMBER'
-           AND tenant_id IS NULL
-           AND is_system_role = true
-           AND NOT EXISTS (
-             SELECT 1 FROM tenant_user_roles tur
-             INNER JOIN roles r ON r.id = tur.role_id
-             WHERE tur.tenant_id = $1 AND tur.user_id = $2
-               AND r.is_system_role = true
-           )`,
-        [tenantId, secondary.userId],
-      );
+      await this.ensureSystemRole(tenantId, secondary.userId, manager);
     });
+  }
+
+  private async lockMembership(tenantId: string, userId: string, manager: EntityManager): Promise<void> {
+    const members: Array<{ user_id: string }> = await manager.query(
+      `SELECT user_id FROM tenant_users
+       WHERE tenant_id = $1 AND user_id = $2
+       FOR UPDATE`,
+      [tenantId, userId],
+    );
+
+    if (members.length !== 1) {
+      throw new NotFoundException("Studio membership not found");
+    }
+  }
+
+  /** Without a system role a user could not log in, so they become a MEMBER. */
+  private async ensureSystemRole(tenantId: string, userId: string, manager: EntityManager): Promise<void> {
+    await manager.query(
+      `INSERT INTO tenant_user_roles (tenant_id, user_id, role_id)
+       SELECT $1, $2, id FROM roles
+       WHERE name = 'MEMBER'
+         AND tenant_id IS NULL
+         AND is_system_role = true
+         AND NOT EXISTS (
+           SELECT 1 FROM tenant_user_roles tur
+           INNER JOIN roles r ON r.id = tur.role_id
+           WHERE tur.tenant_id = $1 AND tur.user_id = $2
+             AND r.is_system_role = true
+         )`,
+      [tenantId, userId],
+    );
   }
 
   /** Serializes owner changes of a studio and admits only its PRIMARY. */
@@ -298,7 +367,7 @@ export class CourseResponsibilityService {
     return owners;
   }
 
-  /** A SUPER_ADMIN only gets platform sessions and could never act as an owner. */
+  /** A SUPER_ADMIN only gets platform sessions and could never use a studio role. */
   private async assertNoPlatformAdmin(userId: string, manager: EntityManager): Promise<void> {
     const admins: unknown[] = await manager.query(
       `SELECT 1 FROM user_roles ur
@@ -308,7 +377,7 @@ export class CourseResponsibilityService {
     );
 
     if (admins.length > 0) {
-      throw new ConflictException("SUPER_ADMIN cannot be BUSINESS_OWNER");
+      throw new ConflictException("SUPER_ADMIN cannot hold a studio role");
     }
   }
 
