@@ -1,5 +1,8 @@
 import { describe, it, expect, vi } from 'vitest';
 import { CourseEnrollmentService } from './course-enrollment.service.js';
+import * as notifications from '../notifications/course-notifications.js';
+
+vi.mock('../notifications/course-notifications.js');
 
 function setup(options: {
   member?: boolean;
@@ -30,7 +33,8 @@ function setup(options: {
     getOne: vi.fn().mockResolvedValue(options.enrollment ?? null),
     update: vi.fn().mockReturnThis(),
     set: vi.fn().mockReturnThis(),
-    execute: vi.fn().mockResolvedValue({ affected: 1 }),
+    returning: vi.fn().mockReturnThis(),
+    execute: vi.fn().mockResolvedValue({ affected: 1, raw: [{ user_id: 'other' }] }),
   };
 
   const manager = {
@@ -93,6 +97,9 @@ describe('CourseEnrollment manual operations', () => {
     );
     expect(result.status).toBe('APPROVED');
     expect(result.decidedByUserId).toBe('owner');
+    expect(notifications.notifyEnrollmentApproved).toHaveBeenCalledWith(
+      expect.anything(), expect.objectContaining({ id: 'course' }), 'user', 'owner',
+    );
   });
 
   it('rejects a user outside the studio', async () => {
@@ -162,6 +169,7 @@ describe('CourseEnrollment manual operations', () => {
         id: 'enrollment',
         tenantId: 'tenant',
         courseId: 'course',
+        userId: 'user',
         status: 'APPROVED',
       },
     });
@@ -171,6 +179,9 @@ describe('CourseEnrollment manual operations', () => {
     expect(result.status).toBe('ENDED');
     expect(result.endedAt).toBeInstanceOf(Date);
     expect(result.endedByUserId).toBe('owner');
+    expect(notifications.notifyEnrollmentEnded).toHaveBeenCalledWith(
+      expect.anything(), expect.objectContaining({ id: 'course' }), 'user', 'owner',
+    );
   });
 
   it('rejects ending a PENDING enrollment', async () => {

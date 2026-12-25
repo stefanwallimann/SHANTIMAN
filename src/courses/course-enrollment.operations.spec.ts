@@ -1,5 +1,8 @@
 import { describe, it, expect, vi } from 'vitest';
 import { CourseEnrollmentService } from './course-enrollment.service.js';
+import * as notifications from '../notifications/course-notifications.js';
+
+vi.mock('../notifications/course-notifications.js');
 
 function setup(options: {
   status?: string;
@@ -35,7 +38,8 @@ function setup(options: {
     getOne: vi.fn().mockResolvedValue(options.enrollment ?? null),
     update: vi.fn().mockReturnThis(),
     set: vi.fn().mockReturnThis(),
-    execute: vi.fn().mockResolvedValue({ affected: 1 }),
+    returning: vi.fn().mockReturnThis(),
+    execute: vi.fn().mockResolvedValue({ affected: 1, raw: [{ user_id: 'other' }] }),
   };
 
   const manager = {
@@ -73,7 +77,7 @@ function setup(options: {
 
 describe('CourseEnrollment operations', () => {
   it('creates a PENDING enrollment', async () => {
-    const { service, repo, dataSource } = setup();
+    const { service, repo, manager, dataSource } = setup();
 
     const result = await service.requestEnrollment(
       'tenant', 'course', 'user',
@@ -83,6 +87,9 @@ describe('CourseEnrollment operations', () => {
     expect(result.userId).toBe('user');
     expect(repo.save).toHaveBeenCalledOnce();
     expect(dataSource.transaction).toHaveBeenCalledOnce();
+    expect(notifications.notifyEnrollmentRequested).toHaveBeenCalledWith(
+      manager, expect.objectContaining({ id: 'course' }), 'user',
+    );
   });
 
   it('rejects enrollment for unpublished courses', async () => {
@@ -163,7 +170,7 @@ describe('CourseEnrollment decisions', () => {
   });
 
   it('approves a pending enrollment', async () => {
-    const { service, repo } = setup({
+    const { service, repo, manager } = setup({
       roles: ['BUSINESS_OWNER'],
       enrollment: pending(),
     });
@@ -176,6 +183,9 @@ describe('CourseEnrollment decisions', () => {
     expect(result.decidedByUserId).toBe('owner');
     expect(result.decidedAt).toBeInstanceOf(Date);
     expect(repo.save).toHaveBeenCalledOnce();
+    expect(notifications.notifyEnrollmentApproved).toHaveBeenCalledWith(
+      manager, expect.objectContaining({ id: 'course' }), 'user', 'owner',
+    );
   });
 
   it('rejects a pending enrollment with reason', async () => {
@@ -191,6 +201,9 @@ describe('CourseEnrollment decisions', () => {
     expect(result.status).toBe('REJECTED');
     expect(result.decisionReason).toBe('No capacity');
     expect(result.decidedByUserId).toBe('owner');
+    expect(notifications.notifyEnrollmentRejected).toHaveBeenCalledWith(
+      expect.anything(), expect.anything(), 'user', 'owner', 'No capacity',
+    );
   });
 
   it('rejects remaining PENDING requests when capacity is reached', async () => {
@@ -212,6 +225,9 @@ describe('CourseEnrollment decisions', () => {
     const updateQuery = enrollmentRepo.createQueryBuilder();
     expect(updateQuery.update).toHaveBeenCalled();
     expect(updateQuery.execute).toHaveBeenCalledOnce();
+    expect(notifications.notifyCapacityReached).toHaveBeenCalledWith(
+      manager, expect.objectContaining({ id: 'course' }), ['other'], 'owner',
+    );
   });
 
   it('prevents approval while the course is a draft', async () => {

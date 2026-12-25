@@ -3,6 +3,9 @@ import { Repository, DataSource, In, Not } from 'typeorm';
 
 import { CoursesService } from './courses.service.js';
 import { Course } from './entities/course.entity.js';
+import * as notifications from '../notifications/course-notifications.js';
+
+vi.mock('../notifications/course-notifications.js');
 import { TenantRoleResolverService } from '../auth/tenant-role-resolver.service.js';
 
 describe('CoursesService', () => {
@@ -14,7 +17,7 @@ describe('CoursesService', () => {
   let repository: { find: ReturnType<typeof vi.fn>; findOne: ReturnType<typeof vi.fn>; save: ReturnType<typeof vi.fn> };
   let dataSource: { transaction: ReturnType<typeof vi.fn>; query: ReturnType<typeof vi.fn> };
   let manager: { create: ReturnType<typeof vi.fn>; save: ReturnType<typeof vi.fn>; insert: ReturnType<typeof vi.fn>; getRepository: ReturnType<typeof vi.fn> };
-  let enrollments: { update: ReturnType<typeof vi.fn> };
+  let enrollments: { close: ReturnType<typeof vi.fn>; createQueryBuilder: () => unknown };
 
   beforeEach(() => {
     resolver = { resolve: vi.fn() };
@@ -31,7 +34,21 @@ describe('CoursesService', () => {
         ? { createQueryBuilder: () => lockedCourse }
         : enrollments),
     };
-    enrollments = { update: vi.fn() };
+    vi.clearAllMocks();
+    enrollments = {
+      close: vi.fn(({ status }) => [{ user_id: `${status}-user` }]),
+      createQueryBuilder: () => {
+        let values: unknown; let criteria: unknown;
+        const query: any = {
+          update: () => query,
+          set: (value: unknown) => { values = value; return query; },
+          where: (value: unknown) => { criteria = value; return query; },
+          returning: () => query,
+          execute: async () => ({ raw: enrollments.close(criteria, values) }),
+        };
+        return query;
+      },
+    };
     const lockedCourse: any = { getOne: () => repository.findOne() };
     for (const method of ["setLock", "where", "andWhere"]) {
       lockedCourse[method] = () => lockedCourse;
@@ -235,7 +252,25 @@ describe('CoursesService', () => {
     );
 
     expect(result.title).toBe("New");
-    expect(repository.save).toHaveBeenCalled();
+    expect(manager.save).toHaveBeenCalled();
+    expect(notifications.notifyCourseLocationChanged).not.toHaveBeenCalled();
+  });
+
+  it("reports a new default location", async () => {
+    repository.findOne.mockResolvedValue({
+      id: "course-1", tenantId, defaultLocation: "Studio 1",
+    });
+    resolver.resolve.mockResolvedValue({
+      roles: ["BUSINESS_OWNER"], permissions: [],
+    });
+
+    await service.update(
+      tenantId, "course-1", actorId, { defaultLocation: "Studio 2" },
+    );
+
+    expect(notifications.notifyCourseLocationChanged).toHaveBeenCalledWith(
+      manager, expect.objectContaining({ defaultLocation: "Studio 2" }), actorId,
+    );
   });
 
   it("protects server-controlled course fields", async () => {
@@ -276,7 +311,7 @@ describe('CoursesService', () => {
       service.update(tenantId, "course-1", actorId, { title: "No" }),
     ).rejects.toThrow("Course management not permitted");
 
-    expect(repository.save).not.toHaveBeenCalled();
+    expect(manager.save).not.toHaveBeenCalled();
   });
 
   it("publishes draft course", async () => {
@@ -293,7 +328,7 @@ describe('CoursesService', () => {
 
     expect(result.status).toBe("PUBLISHED");
     expect(manager.save).toHaveBeenCalled();
-    expect(enrollments.update).not.toHaveBeenCalled();
+    expect(enrollments.close).not.toHaveBeenCalled();
   });
 
   it.each([
@@ -309,13 +344,17 @@ describe('CoursesService', () => {
 
     await service.changeStatus(tenantId, "course-1", actorId, status);
 
-    expect(enrollments.update).toHaveBeenCalledWith(
+    expect(enrollments.close).toHaveBeenCalledWith(
       { tenantId, courseId: "course-1", status: "PENDING" },
       expect.objectContaining({ status: "REJECTED", decisionReason: reason }),
     );
-    expect(enrollments.update).toHaveBeenCalledWith(
+    expect(enrollments.close).toHaveBeenCalledWith(
       { tenantId, courseId: "course-1", status: "APPROVED" },
       expect.objectContaining({ status: "ENDED", endedByUserId: actorId }),
+    );
+    expect(notifications.notifyCourseClosed).toHaveBeenCalledWith(
+      manager, expect.objectContaining({ id: "course-1" }), status,
+      ["PENDING-user"], ["APPROVED-user"], actorId,
     );
   });
 

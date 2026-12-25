@@ -7,6 +7,9 @@ import { Lesson } from '../lessons/entities/lesson.entity.js';
 import { CourseTrainer } from '../courses/entities/course-trainer.entity.js';
 import { User } from '../users/entities/user.entity.js';
 import { CourseEnrollment } from '../courses/entities/course-enrollment.entity.js';
+import * as notifications from '../notifications/course-notifications.js';
+
+vi.mock('../notifications/course-notifications.js');
 
 function setup(roles: string[] = [], permissions: string[] = []) {
   const message = {
@@ -27,6 +30,7 @@ function setup(roles: string[] = [], permissions: string[] = []) {
       findOne: vi.fn().mockResolvedValue({
         id: 'c', tenantId: 't', responsibleTrainerId: 'author',
       }),
+      findOneOrFail: vi.fn().mockResolvedValue({ id: 'c', tenantId: 't' }),
     }],
     [Lesson, {
       findOne: vi.fn().mockResolvedValue({ id: 'l' }),
@@ -47,6 +51,7 @@ function setup(roles: string[] = [], permissions: string[] = []) {
 
   const db = {
     getRepository: vi.fn((entity) => repos.get(entity)),
+    transaction: vi.fn(async (callback): Promise<unknown> => callback(db)),
   };
   const resolver = {
     resolve: vi.fn().mockResolvedValue({ roles, permissions }),
@@ -258,6 +263,21 @@ describe('CourseMessages publication', () => {
       status: 'PUBLISHED',
       publishedAt: expect.any(Date),
     });
+  });
+
+  it('notifies once per publication', async () => {
+    vi.clearAllMocks();
+    const x = publicationSetup('DRAFT');
+    await x.service.publish('t', 'c', 'm', 'owner');
+    expect(notifications.notifyMessagePublished).toHaveBeenCalledWith(
+      expect.anything(), { id: 'c', tenantId: 't' },
+      expect.objectContaining({ subject: 'Subject', lessonId: null }), 'owner',
+    );
+
+    await x.service.withdrawPublication('t', 'c', 'm', 'owner');
+    x.qb.execute.mockResolvedValue({ affected: 0 });
+    await x.service.publish('t', 'c', 'm', 'owner');
+    expect(notifications.notifyMessagePublished).toHaveBeenCalledOnce();
   });
 
   it('uses conditional update for repeated publish', async () => {

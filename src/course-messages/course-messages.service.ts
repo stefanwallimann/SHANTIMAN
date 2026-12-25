@@ -9,6 +9,7 @@ import { CourseTrainer } from '../courses/entities/course-trainer.entity.js';
 import { CourseEnrollment } from '../courses/entities/course-enrollment.entity.js';
 import { Lesson } from '../lessons/entities/lesson.entity.js';
 import { User } from '../users/entities/user.entity.js';
+import { notifyMessagePublished } from '../notifications/course-notifications.js';
 import { CourseMessage } from './entities/course-message.entity.js';
 import { CreateCourseMessageDto } from './dto/create-course-message.dto.js';
 import { UpdateCourseMessageDto } from './dto/update-course-message.dto.js';
@@ -265,18 +266,28 @@ export class CourseMessagesService {
 
     const target = publish ? 'PUBLISHED' : 'DRAFT';
 
-    await repo.createQueryBuilder()
-      .update(CourseMessage)
-      .set({
-        status: target,
-        publishedAt: publish ? new Date() : null,
-      })
-      .where('id = :messageId', { messageId })
-      .andWhere('tenant_id = :tenantId', { tenantId })
-      .andWhere('course_id = :courseId', { courseId })
-      .andWhere('lesson_id IS NOT DISTINCT FROM :lessonId', { lessonId: lessonId ?? null })
-      .andWhere('status <> :target', { target })
-      .execute();
+    await this.db.transaction(async manager => {
+      const result = await manager.getRepository(CourseMessage)
+        .createQueryBuilder()
+        .update(CourseMessage)
+        .set({
+          status: target,
+          publishedAt: publish ? new Date() : null,
+        })
+        .where('id = :messageId', { messageId })
+        .andWhere('tenant_id = :tenantId', { tenantId })
+        .andWhere('course_id = :courseId', { courseId })
+        .andWhere('lesson_id IS NOT DISTINCT FROM :lessonId', { lessonId: lessonId ?? null })
+        .andWhere('status <> :target', { target })
+        .execute();
+
+      // Publishing twice changes nothing and must not notify again.
+      if (!publish || result.affected !== 1) return;
+      const course = await manager.getRepository(Course).findOneOrFail({
+        where: { tenantId, id: courseId },
+      });
+      await notifyMessagePublished(manager, course, message, userId);
+    });
 
     return this.get(tenantId, courseId, messageId, userId, lessonId);
   }

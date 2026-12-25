@@ -7,12 +7,17 @@ import {
 } from '@nestjs/typeorm';
 
 import {
+  Not,
   Repository,
 } from 'typeorm';
 
 import {
   Notification,
 } from './entities/notification.entity.js';
+
+import {
+  NotificationStatus,
+} from './enums/notification-status.enum.js';
 
 import {
   NotificationType,
@@ -116,7 +121,36 @@ export class NotificationsService {
         createdAt:
           'DESC',
       },
+
+      take: 100,
     });
+  }
+
+  async countUnread(
+    tenantId: string,
+    userId: string,
+  ) {
+    return this.repository.count({
+      where: {
+        tenantId,
+        userId,
+        status: Not(NotificationStatus.READ),
+      },
+    });
+  }
+
+  async markAllRead(
+    tenantId: string,
+    userId: string,
+  ): Promise<void> {
+    await this.repository.update(
+      {
+        tenantId,
+        userId,
+        status: Not(NotificationStatus.READ),
+      },
+      { status: NotificationStatus.READ },
+    );
   }
 
   async markSent(
@@ -151,6 +185,7 @@ export class NotificationsService {
   async markRead(
     id: string,
     tenantId: string,
+    userId: string,
   ) {
 
     const notification =
@@ -158,6 +193,7 @@ export class NotificationsService {
         where: {
           id,
           tenantId,
+          userId,
         },
       });
 

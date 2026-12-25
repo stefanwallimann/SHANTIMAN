@@ -5,6 +5,9 @@ import { Repository, DataSource, Not } from 'typeorm';
 import { LessonsService } from './lessons.service.js';
 import { Lesson } from './entities/lesson.entity.js';
 import { CoursesService } from '../courses/courses.service.js';
+import * as notifications from '../notifications/course-notifications.js';
+
+vi.mock('../notifications/course-notifications.js');
 
 describe('LessonsService', () => {
   const tenantId = 'tenant-1';
@@ -31,6 +34,7 @@ describe('LessonsService', () => {
   };
 
   beforeEach(() => {
+    vi.clearAllMocks();
     repository = {
       create: vi.fn(values => values),
       save: vi.fn(async values => ({ ...values, id: 'lesson-1' })),
@@ -49,9 +53,12 @@ describe('LessonsService', () => {
     manager = {
       query: vi.fn().mockResolvedValue([{ timezone: "Europe/Zurich" }]),
       create: vi.fn((_entity, values) => values),
-      save: vi.fn(async (_entity, values) => values.length === 1
-        ? [await repository.save(values[0])]
-        : values),
+      save: vi.fn(async (_entity, values) => {
+        if (!Array.isArray(values)) return repository.save(values);
+        return values.length === 1
+          ? [await repository.save(values[0])]
+          : values;
+      }),
       update: vi.fn().mockResolvedValue({ affected: 2 }),
     };
     dataSource = {
@@ -215,6 +222,55 @@ describe('LessonsService', () => {
 
     expect(result.locationOverride).toBe("New");
     expect(repository.save).toHaveBeenCalled();
+  });
+
+  it("reports changes of scheduled lessons only", async () => {
+    const startsAt = new Date("2027-01-10T10:00:00Z");
+    const change = () => service.update(
+      tenantId, courseId, "lesson-1", actorId,
+      { startsAt: "2027-01-11T10:00:00Z" },
+    );
+
+    repository.findOne.mockResolvedValue({ status: "DRAFT", startsAt });
+    await change();
+    expect(notifications.notifyLessonChanged).not.toHaveBeenCalled();
+
+    repository.findOne.mockResolvedValue({ status: "SCHEDULED", startsAt });
+    await change();
+    expect(notifications.notifyLessonChanged).toHaveBeenCalledWith(
+      manager, { id: courseId }, expect.objectContaining({ startsAt }),
+      expect.objectContaining({ startsAt: new Date("2027-01-11T10:00:00Z") }),
+      actorId,
+    );
+  });
+
+  it("reports a cancelled lesson", async () => {
+    repository.findOne.mockResolvedValue({ status: "SCHEDULED" });
+    await service.changeStatus(
+      tenantId, courseId, "lesson-1", actorId, "CANCELLED",
+    );
+    expect(notifications.notifyLessonCancelled).toHaveBeenCalledOnce();
+  });
+
+  it("reports a replacement lesson on release, not on reopening", async () => {
+    const startsAt = new Date("2027-01-10T10:00:00Z");
+    const load = (status: string) => repository.findOne
+      .mockResolvedValueOnce({ status, replacementForLessonId: "original" })
+      .mockResolvedValueOnce({ status: "CANCELLED", startsAt });
+
+    load("DRAFT");
+    await service.changeStatus(
+      tenantId, courseId, "lesson-1", actorId, "SCHEDULED",
+    );
+    expect(notifications.notifyReplacementReleased).toHaveBeenCalledWith(
+      manager, { id: courseId }, expect.anything(), startsAt, actorId,
+    );
+
+    load("COMPLETED");
+    await service.changeStatus(
+      tenantId, courseId, "lesson-1", actorId, "SCHEDULED",
+    );
+    expect(notifications.notifyReplacementReleased).toHaveBeenCalledOnce();
   });
 
   it("protects server-controlled lesson fields", async () => {

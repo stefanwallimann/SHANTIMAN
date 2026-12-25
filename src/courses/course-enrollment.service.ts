@@ -1,6 +1,6 @@
 import { Injectable, ForbiddenException, BadRequestException, ConflictException, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository, DataSource, In } from 'typeorm';
+import { Repository, DataSource, EntityManager, In } from 'typeorm';
 
 import { CourseEnrollment } from './entities/course-enrollment.entity.js';
 import { Course } from './entities/course.entity.js';
@@ -9,6 +9,13 @@ import { TenantUser } from '../tenants/entities/tenant-user.entity.js';
 import { assertEnrollmentStatusTransition, EnrollmentStatus } from './course-enrollment-status.rules.js';
 import { CoursesService } from './courses.service.js';
 import { TenantRoleResolverService } from '../auth/tenant-role-resolver.service.js';
+import {
+  notifyCapacityReached,
+  notifyEnrollmentApproved,
+  notifyEnrollmentEnded,
+  notifyEnrollmentRejected,
+  notifyEnrollmentRequested,
+} from '../notifications/course-notifications.js';
 
 export type CourseParticipant = CourseEnrollment & {
   firstName: string | null;
@@ -100,9 +107,12 @@ export class CourseEnrollmentService {
         throw new ConflictException('Active enrollment already exists');
       }
 
-      return repo.save(repo.create({
+      const saved = await repo.save(repo.create({
         tenantId, courseId, userId, status: 'PENDING',
       }));
+      await notifyEnrollmentRequested(manager, course, userId);
+
+      return saved;
     });
   }
 
@@ -204,23 +214,10 @@ export class CourseEnrollmentService {
       locked.decidedByUserId = actorId;
 
       const saved = await repo.save(locked);
+      await notifyEnrollmentApproved(manager, course, locked.userId, actorId);
 
       if (approved + 1 >= course.defaultCapacity) {
-        await repo.createQueryBuilder()
-          .update(CourseEnrollment)
-          .set({
-            status: 'REJECTED',
-            decidedAt: new Date(),
-            decidedByUserId: actorId,
-            decisionReason: 'Course capacity reached',
-          })
-          .where("tenant_id = :tenantId", { tenantId })
-          .andWhere("course_id = :courseId", {
-            courseId: locked.courseId,
-          })
-          .andWhere("status = :status", { status: 'PENDING' })
-          .andWhere("id <> :enrollmentId", { enrollmentId })
-          .execute();
+        await this.rejectPendingForCapacity(manager, course, actorId);
       }
 
       return saved;
@@ -259,8 +256,39 @@ export class CourseEnrollmentService {
       enrollment.decidedByUserId = actorId;
       enrollment.decisionReason = reason?.trim() || null;
 
-      return repo.save(enrollment);
+      const saved = await repo.save(enrollment);
+      await notifyEnrollmentRejected(
+        manager,
+        await this.coursesService.findOne(tenantId, enrollment.courseId),
+        enrollment.userId, actorId, enrollment.decisionReason,
+      );
+
+      return saved;
     });
+  }
+
+  private async rejectPendingForCapacity(
+    manager: EntityManager, course: Course, actorId: string,
+  ): Promise<void> {
+    const result = await manager.getRepository(CourseEnrollment)
+      .createQueryBuilder()
+      .update(CourseEnrollment)
+      .set({
+        status: 'REJECTED',
+        decidedAt: new Date(),
+        decidedByUserId: actorId,
+        decisionReason: 'Course capacity reached',
+      })
+      .where("tenant_id = :tenantId", { tenantId: course.tenantId })
+      .andWhere("course_id = :courseId", { courseId: course.id })
+      .andWhere("status = :status", { status: 'PENDING' })
+      .returning('user_id')
+      .execute();
+    const rejected = result.raw as Array<{ user_id: string | null }>;
+
+    await notifyCapacityReached(
+      manager, course, rejected.map(row => row.user_id), actorId,
+    );
   }
 
   async addParticipant(
@@ -324,19 +352,10 @@ export class CourseEnrollmentService {
         decidedByUserId: actorId,
       }));
 
+      await notifyEnrollmentApproved(manager, course, userId, actorId);
+
       if (approved + 1 >= course.defaultCapacity) {
-        await repo.createQueryBuilder()
-          .update(CourseEnrollment)
-          .set({
-            status: 'REJECTED',
-            decidedAt: new Date(),
-            decidedByUserId: actorId,
-            decisionReason: 'Course capacity reached',
-          })
-          .where("tenant_id = :tenantId", { tenantId })
-          .andWhere("course_id = :courseId", { courseId })
-          .andWhere("status = :status", { status: 'PENDING' })
-          .execute();
+        await this.rejectPendingForCapacity(manager, course, actorId);
       }
 
       return saved;
@@ -373,7 +392,14 @@ export class CourseEnrollmentService {
       enrollment.endedAt = new Date();
       enrollment.endedByUserId = actorId;
 
-      return repo.save(enrollment);
+      const saved = await repo.save(enrollment);
+      await notifyEnrollmentEnded(
+        manager,
+        await this.coursesService.findOne(tenantId, enrollment.courseId),
+        enrollment.userId, actorId,
+      );
+
+      return saved;
     });
   }
 

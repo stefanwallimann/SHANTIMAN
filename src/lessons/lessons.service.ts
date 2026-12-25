@@ -11,6 +11,11 @@ import { CreateLessonDto } from './dto/create-lesson.dto.js';
 import { UpdateLessonDto } from './dto/update-lesson.dto.js';
 import { generateWeeklyLessonDates } from './lesson-recurrence.utils.js';
 import { assertLessonStatusTransition, LessonStatus } from './lesson-status.rules.js';
+import {
+  notifyLessonCancelled,
+  notifyLessonChanged,
+  notifyReplacementReleased,
+} from '../notifications/course-notifications.js';
 
 @Injectable()
 export class LessonsService {
@@ -131,7 +136,7 @@ export class LessonsService {
     actorUserId: string,
     dto: UpdateLessonDto,
   ): Promise<Lesson> {
-    await this.coursesService.assertCanManageCourse(
+    const course = await this.coursesService.assertCanManageCourse(
       tenantId, courseId, actorUserId,
     );
 
@@ -140,6 +145,11 @@ export class LessonsService {
     if (lesson.status === "COMPLETED") {
       throw new ConflictException("Completed lesson cannot be changed");
     }
+
+    const before = {
+      startsAt: lesson.startsAt,
+      locationOverride: lesson.locationOverride,
+    };
 
     if (dto.startsAt !== undefined) {
       lesson.startsAt = new Date(dto.startsAt);
@@ -164,7 +174,14 @@ export class LessonsService {
       lesson.isRecurrenceException = true;
     }
 
-    return this.lessons.save(lesson);
+    return this.dataSource.transaction(async manager => {
+      const saved = await manager.save(Lesson, lesson);
+      if (lesson.status === "SCHEDULED") {
+        await notifyLessonChanged(manager, course, before, lesson, actorUserId);
+      }
+
+      return saved;
+    });
   }
 
   async changeStatus(
@@ -205,8 +222,26 @@ export class LessonsService {
         lesson.capacityOverride ?? course.defaultCapacity;
     }
 
+    const previousStatus = lesson.status;
     lesson.status = nextStatus;
-    return this.lessons.save(lesson);
+
+    return this.dataSource.transaction(async manager => {
+      const saved = await manager.save(Lesson, lesson);
+
+      if (nextStatus === "CANCELLED") {
+        await notifyLessonCancelled(manager, course, lesson, actorUserId);
+      }
+      if (previousStatus === "DRAFT" && lesson.replacementForLessonId) {
+        const original = await this.findOne(
+          tenantId, courseId, lesson.replacementForLessonId,
+        );
+        await notifyReplacementReleased(
+          manager, course, lesson, original.startsAt, actorUserId,
+        );
+      }
+
+      return saved;
+    });
   }
 
   async createWeeklySeries(

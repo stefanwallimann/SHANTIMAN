@@ -9,6 +9,10 @@ import { CreateCourseDto } from './dto/create-course.dto.js';
 import { UpdateCourseDto } from './dto/update-course.dto.js';
 import { assertCourseStatusTransition, CourseStatus } from './course-status.rules.js';
 import { TenantRoleResolverService } from '../auth/tenant-role-resolver.service.js';
+import {
+  notifyCourseClosed,
+  notifyCourseLocationChanged,
+} from '../notifications/course-notifications.js';
 
 /** Remarks are internal to BUSINESS_OWNER and STAFF_MEMBER. */
 function withoutRemarks(course: Course): Course {
@@ -214,6 +218,7 @@ export class CoursesService {
       tenantId, courseId, actorUserId,
     );
 
+    const previousLocation = course.defaultLocation;
     const allowed: (keyof UpdateCourseDto)[] = [
       "title",
       "description",
@@ -234,7 +239,14 @@ export class CoursesService {
       }
     }
 
-    return this.courses.save(course);
+    return this.dataSource.transaction(async (manager) => {
+      const saved = await manager.save(Course, course);
+      if (saved.defaultLocation !== previousLocation) {
+        await notifyCourseLocationChanged(manager, saved, actorUserId);
+      }
+
+      return saved;
+    });
   }
 
   async changeStatus(
@@ -267,20 +279,32 @@ export class CoursesService {
         const enrollments = manager.getRepository(CourseEnrollment);
         const now = new Date();
 
-        await enrollments.update(
-          { tenantId, courseId, status: "PENDING" },
-          {
-            status: "REJECTED",
-            decidedAt: now,
-            decidedByUserId: actorUserId,
-            decisionReason: nextStatus === "CANCELLED"
-              ? "Course cancelled"
-              : "Course archived",
-          },
-        );
-        await enrollments.update(
-          { tenantId, courseId, status: "APPROVED" },
-          { status: "ENDED", endedAt: now, endedByUserId: actorUserId },
+        const close = async (
+          status: string, values: Partial<CourseEnrollment>,
+        ) => {
+          const result = await enrollments.createQueryBuilder()
+            .update(CourseEnrollment)
+            .set(values)
+            .where({ tenantId, courseId, status })
+            .returning("user_id")
+            .execute();
+          return (result.raw as Array<{ user_id: string | null }>)
+            .map(row => row.user_id);
+        };
+
+        const applicants = await close("PENDING", {
+          status: "REJECTED",
+          decidedAt: now,
+          decidedByUserId: actorUserId,
+          decisionReason: nextStatus === "CANCELLED"
+            ? "Course cancelled"
+            : "Course archived",
+        });
+        const participants = await close("APPROVED", {
+          status: "ENDED", endedAt: now, endedByUserId: actorUserId,
+        });
+        await notifyCourseClosed(
+          manager, saved, nextStatus, applicants, participants, actorUserId,
         );
       }
 
