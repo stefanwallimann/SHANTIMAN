@@ -109,6 +109,16 @@ export class LessonsController {
     );
   }
 
+  @Patch("series/:groupId/release")
+  releaseSeries(
+    @TenantId() tenantId: string,
+    @Param("courseId") courseId: string,
+    @UserId() actorId: string,
+    @Param("groupId") groupId: string,
+  ) {
+    return this.service.releaseSeries(tenantId, courseId, actorId, groupId);
+  }
+
   @Patch("series/:groupId/selected")
   updateSelectedSeriesLessons(
     @TenantId() tenantId: string,

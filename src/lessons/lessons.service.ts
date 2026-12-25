@@ -1,4 +1,4 @@
-import { Injectable, NotFoundException, ForbiddenException } from '@nestjs/common';
+import { ConflictException, Injectable, NotFoundException, ForbiddenException } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository, DataSource, In, Not } from 'typeorm';
@@ -118,6 +118,10 @@ export class LessonsService {
     );
 
     const lesson = await this.findOne(tenantId, courseId, lessonId);
+
+    if (lesson.status === "COMPLETED") {
+      throw new ConflictException("Completed lesson cannot be changed");
+    }
 
     if (dto.startsAt !== undefined) {
       lesson.startsAt = new Date(dto.startsAt);
@@ -240,6 +244,25 @@ export class LessonsService {
     });
   }
 
+  /** Releases every DRAFT lesson of the series, including edited ones. */
+  async releaseSeries(
+    tenantId: string,
+    courseId: string,
+    actorUserId: string,
+    recurrenceGroupId: string,
+  ): Promise<number> {
+    await this.coursesService.assertCanManageCourse(
+      tenantId, courseId, actorUserId,
+    );
+
+    const result = await this.lessons.update(
+      { tenantId, courseId, recurrenceGroupId, status: "DRAFT" },
+      { status: "SCHEDULED" },
+    );
+
+    return result.affected ?? 0;
+  }
+
   async updateSeries(
     tenantId: string,
     courseId: string,
@@ -355,7 +378,11 @@ export class LessonsService {
       tenantId, courseId, actorUserId,
     );
 
-    await this.findOne(tenantId, courseId, originalLessonId);
+    const original = await this.findOne(tenantId, courseId, originalLessonId);
+
+    if (original.status !== "CANCELLED") {
+      throw new ConflictException("Only a cancelled lesson can be replaced");
+    }
 
     const replacement = this.lessons.create({
       tenantId,

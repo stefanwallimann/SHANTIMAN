@@ -19,6 +19,7 @@ describe('LessonsService', () => {
     save: ReturnType<typeof vi.fn>;
     find: ReturnType<typeof vi.fn>;
     findOne: ReturnType<typeof vi.fn>;
+    update: ReturnType<typeof vi.fn>;
   };
   let attendanceService: { assertCanRecordAttendance: ReturnType<typeof vi.fn> };
   let coursesService: {
@@ -34,6 +35,7 @@ describe('LessonsService', () => {
       save: vi.fn(async values => ({ ...values, id: 'lesson-1' })),
       find: vi.fn(),
       findOne: vi.fn(),
+      update: vi.fn().mockResolvedValue({ affected: 3 }),
     };
 
     coursesService = {
@@ -526,7 +528,7 @@ describe('LessonsService', () => {
 
   it("creates linked replacement lesson", async () => {
     repository.findOne.mockResolvedValue({
-      id: "original-1", tenantId, courseId,
+      id: "original-1", tenantId, courseId, status: "CANCELLED",
     });
 
     const result = await service.createReplacementLesson(
@@ -552,6 +554,52 @@ describe('LessonsService', () => {
 
     expect(original.status).toBe("CANCELLED");
     expect(repository.save).toHaveBeenCalledTimes(1);
+  });
+
+  it("replaces only cancelled lessons", async () => {
+    repository.findOne.mockResolvedValue({ id: "original-1", status: "SCHEDULED" });
+
+    await expect(
+      service.createReplacementLesson(
+        tenantId, courseId, "original-1", actorId,
+        { startsAt: "2027-04-12T16:00:00Z" },
+      ),
+    ).rejects.toThrow("Only a cancelled lesson");
+
+    expect(repository.save).not.toHaveBeenCalled();
+  });
+
+  it("protects completed lessons from changes", async () => {
+    repository.findOne.mockResolvedValue({ id: "lesson-1", status: "COMPLETED" });
+
+    await expect(
+      service.update(tenantId, courseId, "lesson-1", actorId, { capacityOverride: 5 }),
+    ).rejects.toThrow("Completed lesson");
+
+    expect(repository.save).not.toHaveBeenCalled();
+  });
+
+  it("releases only draft lessons of the series", async () => {
+    await expect(
+      service.releaseSeries(tenantId, courseId, actorId, "group-1"),
+    ).resolves.toBe(3);
+
+    expect(repository.update).toHaveBeenCalledWith(
+      { tenantId, courseId, recurrenceGroupId: "group-1", status: "DRAFT" },
+      { status: "SCHEDULED" },
+    );
+  });
+
+  it("rejects unauthorized series release", async () => {
+    coursesService.assertCanManageCourse.mockRejectedValue(
+      new ForbiddenException("Course management not permitted"),
+    );
+
+    await expect(
+      service.releaseSeries(tenantId, courseId, actorId, "group-1"),
+    ).rejects.toThrow("Course management not permitted");
+
+    expect(repository.update).not.toHaveBeenCalled();
   });
 
   it("rejects missing original lesson", async () => {
