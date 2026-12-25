@@ -43,6 +43,14 @@ export class Notification {
   })
   userId!: string;
 
+  /** Set for notifications of the course domain. */
+  @Column({
+    name: 'course_id',
+    type: 'uuid',
+    nullable: true,
+  })
+  courseId!: string | null;
+
   @Column({
     type: 'enum',
     enum:

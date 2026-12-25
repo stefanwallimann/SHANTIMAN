@@ -27,7 +27,7 @@ interface Content {
 
 async function notify(
   manager: EntityManager,
-  tenantId: string,
+  course: CourseRef,
   userIds: Array<string | null>,
   actorId: string,
   content: Content,
@@ -40,7 +40,8 @@ async function notify(
   const sentAt = new Date();
   await manager.insert(Notification, recipients.map(userId => ({
     ...content,
-    tenantId,
+    tenantId: course.tenantId,
+    courseId: course.id,
     userId,
     status: NotificationStatus.SENT,
     sentAt,
@@ -65,7 +66,7 @@ async function notifyParticipants(
   if (participants.length === 0) return;
 
   await notify(
-    manager, course.tenantId, participants.map(({ userId }) => userId),
+    manager, course, participants.map(({ userId }) => userId),
     actorId, await content(),
   );
 }
@@ -106,7 +107,7 @@ export async function notifyEnrollmentRequested(
   );
 
   await notify(
-    manager, course.tenantId, deciders.map(decider => decider.userId), userId,
+    manager, course, deciders.map(decider => decider.userId), userId,
     {
       type: NotificationType.ENROLLMENT_REQUESTED,
       title: 'Neuer Antrag',
@@ -121,7 +122,7 @@ export async function notifyEnrollmentApproved(
   manager: EntityManager, course: CourseRef,
   userId: string | null, actorId: string,
 ): Promise<void> {
-  await notify(manager, course.tenantId, [userId], actorId, {
+  await notify(manager, course, [userId], actorId, {
     type: NotificationType.ENROLLMENT_APPROVED,
     title: 'Teilnahme bestätigt',
     message: `Du nimmst am Kurs «${course.title}» teil.`,
@@ -132,7 +133,7 @@ export async function notifyEnrollmentRejected(
   manager: EntityManager, course: CourseRef,
   userId: string | null, actorId: string, reason: string | null,
 ): Promise<void> {
-  await notify(manager, course.tenantId, [userId], actorId, {
+  await notify(manager, course, [userId], actorId, {
     type: NotificationType.ENROLLMENT_REJECTED,
     title: 'Antrag abgelehnt',
     message: `Dein Antrag für den Kurs «${course.title}» wurde abgelehnt.` +
@@ -144,7 +145,7 @@ export async function notifyEnrollmentEnded(
   manager: EntityManager, course: CourseRef,
   userId: string | null, actorId: string,
 ): Promise<void> {
-  await notify(manager, course.tenantId, [userId], actorId, {
+  await notify(manager, course, [userId], actorId, {
     type: NotificationType.ENROLLMENT_ENDED,
     title: 'Teilnahme beendet',
     message: `Deine Teilnahme am Kurs «${course.title}» wurde beendet.`,
@@ -155,7 +156,7 @@ export async function notifyCapacityReached(
   manager: EntityManager, course: CourseRef,
   userIds: Array<string | null>, actorId: string,
 ): Promise<void> {
-  await notify(manager, course.tenantId, userIds, actorId, {
+  await notify(manager, course, userIds, actorId, {
     type: NotificationType.ENROLLMENT_REJECTED,
     title: 'Kurs ausgebucht',
     message: `Der Kurs «${course.title}» ist ausgebucht. ` +
@@ -180,10 +181,10 @@ export async function notifyCourseClosed(
   const text = `Der Kurs «${course.title}» wurde ` +
     `${cancelled ? 'abgesagt' : 'archiviert'}.`;
 
-  await notify(manager, course.tenantId, applicants, actorId, {
+  await notify(manager, course, applicants, actorId, {
     ...content, message: `${text} Dein Antrag wurde deshalb abgelehnt.`,
   });
-  await notify(manager, course.tenantId, participants, actorId, {
+  await notify(manager, course, participants, actorId, {
     ...content, message: `${text} Deine Teilnahme ist damit beendet.`,
   });
 }

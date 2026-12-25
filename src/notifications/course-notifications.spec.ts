@@ -45,7 +45,7 @@ describe('course notifications', () => {
     await notifyEnrollmentRequested(db, course, 'anna');
 
     expect(sent()).toEqual([expect.objectContaining({
-      tenantId: 'tenant', userId: 'owner', status: 'SENT',
+      tenantId: 'tenant', courseId: 'course', userId: 'owner', status: 'SENT',
       type: 'ENROLLMENT_REQUESTED',
       message: 'Anna Muster möchte am Kurs «Yoga» teilnehmen.',
     })]);
