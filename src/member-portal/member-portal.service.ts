@@ -1,6 +1,7 @@
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
+import { In, Repository } from 'typeorm';
 import { Tenant } from '../tenants/entities/tenant.entity.js';
+import { Course } from '../courses/entities/course.entity.js';
 import { CourseEnrollment } from '../courses/entities/course-enrollment.entity.js';
 import { LessonCheckin } from '../lessons/entities/lesson-checkin.entity.js';
 import { LessonAttendance } from '../lessons/entities/lesson-attendance.entity.js';
@@ -32,6 +33,8 @@ export class MemberPortalService {
     private readonly checkins: Repository<LessonCheckin>,
     @InjectRepository(LessonAttendance)
     private readonly attendances: Repository<LessonAttendance>,
+    @InjectRepository(Course)
+    private readonly courses: Repository<Course>,
 
     private readonly usersService:
       UsersService,
@@ -45,7 +48,27 @@ export class MemberPortalService {
   ) {}
 
   async getCourseEnrollments(tenantId: string, userId: string) {
-    return this.enrollments.find({ where: { tenantId, userId } });
+    const enrollments = await this.enrollments.find({
+      where: { tenantId, userId },
+      order: { requestedAt: 'DESC' },
+    });
+
+    if (enrollments.length === 0) return [];
+
+    // The title stays available while the course itself is back in DRAFT.
+    const courses = await this.courses.find({
+      select: { id: true, title: true },
+      where: {
+        tenantId,
+        id: In([...new Set(enrollments.map(({ courseId }) => courseId))]),
+      },
+    });
+    const titles = new Map(courses.map(({ id, title }) => [id, title]));
+
+    return enrollments.map(enrollment => ({
+      ...enrollment,
+      courseTitle: titles.get(enrollment.courseId) ?? null,
+    }));
   }
 
   async getLessonCheckins(tenantId: string, userId: string) {
