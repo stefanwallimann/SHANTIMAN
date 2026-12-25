@@ -38,6 +38,8 @@ export class LessonAttendanceService {
       throw new ForbiddenException('Attendance management not permitted');
     }
 
+    if (access.permissions.includes('courses.manage_studio')) return;
+
     const course = await this.dataSource.getRepository(Course).findOne({
       where: { tenantId, id: courseId },
     });

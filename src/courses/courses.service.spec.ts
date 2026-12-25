@@ -319,6 +319,24 @@ describe('CoursesService', () => {
     );
   });
 
+  it.each([
+    ["BUSINESS_OWNER", "intern"],
+    ["STAFF_MEMBER", "intern"],
+    ["MEMBER", null],
+    ["GUEST_MEMBER", null],
+  ])("remarks for %s: %s", async (role, remarks) => {
+    const course = { id: "course-1", status: "PUBLISHED", remarks: "intern" };
+    repository.find.mockResolvedValue([course]);
+    repository.findOne.mockResolvedValue(course);
+    resolver.resolve.mockResolvedValue({ roles: [role], permissions: [] });
+
+    const [listed] = await service.findAll(tenantId, actorId);
+    const single = await service.findVisible(tenantId, "course-1", actorId);
+
+    expect(listed.remarks).toBe(remarks);
+    expect(single.remarks).toBe(remarks);
+  });
+
   it("hides draft courses from members", async () => {
     resolver.resolve.mockResolvedValue({ roles: ["MEMBER"], permissions: [] });
     repository.find.mockResolvedValue([]);

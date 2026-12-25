@@ -41,6 +41,10 @@ export class LessonCheckinService {
 
     if (!course) throw new NotFoundException('Course not found');
 
+    if (course.status !== 'PUBLISHED') {
+      throw new BadRequestException('Course is not published');
+    }
+
     if (!course.lessonCheckinEnabled) {
       throw new ForbiddenException('Lesson check-in disabled');
     }

@@ -3,6 +3,7 @@ import { LessonCheckinService } from './lesson-checkin.service.js';
 
 function setup(options: {
   enabled?: boolean;
+  courseStatus?: string;
   lessonStatus?: string;
   started?: boolean;
   approved?: boolean;
@@ -10,6 +11,7 @@ function setup(options: {
 } = {}) {
   const course = {
     lessonCheckinEnabled: options.enabled ?? true,
+    status: options.courseStatus ?? 'PUBLISHED',
   };
 
   const lesson = {
@@ -113,6 +115,13 @@ describe('LessonCheckinService', () => {
     await expect(
       service.checkIn('t', 'c', 'l', 'u'),
     ).rejects.toThrow('Approved course enrollment required');
+  });
+
+  it('rejects check-in while the course is not published', async () => {
+    const { service, checkins } = setup({ courseStatus: 'DRAFT' });
+    await expect(service.checkIn('t', 'c', 'l', 'u'))
+      .rejects.toThrow('Course is not published');
+    expect(checkins.save).not.toHaveBeenCalled();
   });
 
   it('rejects disabled check-in', async () => {

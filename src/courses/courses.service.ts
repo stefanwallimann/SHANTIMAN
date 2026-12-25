@@ -10,6 +10,11 @@ import { UpdateCourseDto } from './dto/update-course.dto.js';
 import { assertCourseStatusTransition, CourseStatus } from './course-status.rules.js';
 import { TenantRoleResolverService } from '../auth/tenant-role-resolver.service.js';
 
+/** Remarks are internal to BUSINESS_OWNER and STAFF_MEMBER. */
+function withoutRemarks(course: Course): Course {
+  return { ...course, remarks: null };
+}
+
 @Injectable()
 export class CoursesService {
   constructor(
@@ -76,13 +81,15 @@ export class CoursesService {
   async findAll(tenantId: string, actorUserId: string): Promise<Course[]> {
     const canViewDrafts = await this.canViewDrafts(tenantId, actorUserId);
 
-    return this.courses.find({
+    const courses = await this.courses.find({
       where: {
         tenantId,
         ...(canViewDrafts ? {} : { status: Not("DRAFT") }),
       },
       order: { createdAt: "DESC" },
     });
+
+    return canViewDrafts ? courses : courses.map(withoutRemarks);
   }
 
   async findOne(tenantId: string, courseId: string): Promise<Course> {
@@ -104,14 +111,13 @@ export class CoursesService {
   ): Promise<Course> {
     const course = await this.findOne(tenantId, courseId);
 
-    if (
-      course.status === "DRAFT" &&
-      !(await this.canViewDrafts(tenantId, actorUserId))
-    ) {
+    if (await this.canViewDrafts(tenantId, actorUserId)) return course;
+
+    if (course.status === "DRAFT") {
       throw new NotFoundException("Course not found");
     }
 
-    return course;
+    return withoutRemarks(course);
   }
 
   async canViewDrafts(

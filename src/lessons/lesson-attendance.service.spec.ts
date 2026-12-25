@@ -3,6 +3,7 @@ import { LessonAttendanceService } from './lesson-attendance.service.js';
 
 function setup(options: {
   roles?: string[];
+  permissions?: string[];
   responsible?: string;
   assigned?: boolean;
   approved?: boolean;
@@ -66,7 +67,7 @@ function setup(options: {
   const resolver = {
     resolve: vi.fn().mockResolvedValue({
       roles: options.roles ?? ['BUSINESS_OWNER'],
-      permissions: [],
+      permissions: options.permissions ?? [],
     }),
   };
 
@@ -101,6 +102,19 @@ describe('LessonAttendanceService', () => {
     await expect(
       service.assertCanRecordAttendance('t', 'c', 'l', 'other'),
     ).resolves.toBeUndefined();
+  });
+
+  it.each([
+    ['STAFF_MEMBER', true],
+    ['MEMBER', false],
+  ])('courses.manage_studio allows %s: %s', async (role, allowed) => {
+    const { service } = setup({
+      roles: [role], permissions: ['courses.manage_studio'],
+    });
+    const result = service.assertCanRecordAttendance('t', 'c', 'l', 'other');
+    await (allowed
+      ? expect(result).resolves.toBeUndefined()
+      : expect(result).rejects.toThrow('not permitted'));
   });
 
   it('rejects unauthorized actor', async () => {
