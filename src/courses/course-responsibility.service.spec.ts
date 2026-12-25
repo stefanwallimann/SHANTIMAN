@@ -282,7 +282,9 @@ describe('CourseResponsibilityService', () => {
       expect(writes().map(([, params]) => params)).toEqual([
         [ownerId, tenantId, secondaryId],
         [tenantId, secondaryId],
+        [tenantId, secondaryId],
       ]);
+      expect(writes()[2][0]).toContain("name = 'MEMBER'");
     });
   });
 });

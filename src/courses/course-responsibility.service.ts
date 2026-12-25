@@ -240,7 +240,10 @@ export class CourseResponsibilityService {
     });
   }
 
-  /** Other roles of the user are kept; their courses go to the PRIMARY. */
+  /**
+   * Other roles of the user are kept; without one they become a MEMBER, so
+   * they can still log in. Their courses go to the PRIMARY.
+   */
   async removeSecondaryOwner(tenantId: string, actorUserId: string): Promise<void> {
     await this.dataSource.transaction(async (manager) => {
       const owners = await this.lockOwnersAsPrimary(tenantId, actorUserId, manager);
@@ -254,6 +257,20 @@ export class CourseResponsibilityService {
       await manager.query(
         `DELETE FROM tenant_user_roles
          WHERE tenant_id = $1 AND user_id = $2 AND owner_rank = 'SECONDARY'`,
+        [tenantId, secondary.userId],
+      );
+      await manager.query(
+        `INSERT INTO tenant_user_roles (tenant_id, user_id, role_id)
+         SELECT $1, $2, id FROM roles
+         WHERE name = 'MEMBER'
+           AND tenant_id IS NULL
+           AND is_system_role = true
+           AND NOT EXISTS (
+             SELECT 1 FROM tenant_user_roles tur
+             INNER JOIN roles r ON r.id = tur.role_id
+             WHERE tur.tenant_id = $1 AND tur.user_id = $2
+               AND r.is_system_role = true
+           )`,
         [tenantId, secondary.userId],
       );
     });
