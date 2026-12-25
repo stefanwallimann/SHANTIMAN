@@ -1,16 +1,32 @@
 import 'reflect-metadata';
+import { existsSync } from 'node:fs';
 import { DataSource } from 'typeorm';
 
 import { Role } from '../../roles/entities/role.entity.js';
 import { Permission } from '../../permissions/entities/permission.entity.js';
 
+// Already set variables take precedence over .env.
+if (existsSync('.env')) {
+  process.loadEnvFile('.env');
+}
+
+function requiredEnv(name: string): string {
+  const value = process.env[name];
+
+  if (!value) {
+    throw new Error(`${name} missing`);
+  }
+
+  return value;
+}
+
 const dataSource = new DataSource({
   type: 'postgres',
-  host: 'postgres',
-  port: 5432,
-  username: 'postgres',
-  password: 'geheim',
-  database: 'shantiman_dev',
+  host: requiredEnv('DB_HOST'),
+  port: Number(requiredEnv('DB_PORT')),
+  username: requiredEnv('DB_USER'),
+  password: requiredEnv('DB_PASSWORD'),
+  database: requiredEnv('DB_NAME'),
 
   entities: [Role, Permission],
 });

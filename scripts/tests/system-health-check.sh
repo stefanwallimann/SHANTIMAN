@@ -100,7 +100,7 @@ if curl -s \
 -H "Content-Type: application/json" \
 -d '{
   "email":"security-check@local",
-  "password":"Admin123!",
+  "password":"'"$(node -p 'crypto.randomUUID()')"'",
   "firstName":"Security",
   "lastName":"Check"
 }' \

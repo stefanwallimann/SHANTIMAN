@@ -5,7 +5,11 @@ set -e
 BASE_URL="http://localhost:3000"
 
 EMAIL="admin@shantiman.local"
-PASSWORD="ChangeMe123!"
+if [ -z "$SHANTIMAN_ADMIN_PASSWORD" ]; then
+  echo "SHANTIMAN_ADMIN_PASSWORD is not set" >&2
+  exit 1
+fi
+PASSWORD="$SHANTIMAN_ADMIN_PASSWORD"
 
 ATTENDANCE_ID="$1"
 MEMBERSHIP_ID="$2"
