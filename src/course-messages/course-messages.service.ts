@@ -2,15 +2,23 @@ import {
   Injectable, ForbiddenException, NotFoundException,
   BadRequestException,
 } from '@nestjs/common';
-import { DataSource, IsNull } from 'typeorm';
+import { DataSource, In, IsNull } from 'typeorm';
 import { TenantRoleResolverService } from '../auth/tenant-role-resolver.service.js';
 import { Course } from '../courses/entities/course.entity.js';
 import { CourseTrainer } from '../courses/entities/course-trainer.entity.js';
 import { CourseEnrollment } from '../courses/entities/course-enrollment.entity.js';
 import { Lesson } from '../lessons/entities/lesson.entity.js';
+import { User } from '../users/entities/user.entity.js';
 import { CourseMessage } from './entities/course-message.entity.js';
 import { CreateCourseMessageDto } from './dto/create-course-message.dto.js';
 import { UpdateCourseMessageDto } from './dto/update-course-message.dto.js';
+
+type MessageAccess = 'OWNER' | 'TRAINER' | 'MEMBER' | null;
+
+export type CourseMessageView = CourseMessage & {
+  authorName: string | null;
+  canManage: boolean;
+};
 
 @Injectable()
 export class CourseMessagesService {
@@ -34,64 +42,84 @@ export class CourseMessagesService {
     }
   }
 
-  private async trainerAccess(
+  /** OWNER manages everything, TRAINER own messages, MEMBER reads. */
+  private async access(
     tenantId: string, courseId: string, userId: string,
-  ): Promise<boolean> {
-    const access = await this.roles.resolve(tenantId, userId);
-    if (!access.roles.includes('STAFF_MEMBER')) return false;
+  ): Promise<MessageAccess> {
+    const { roles, permissions } = await this.roles.resolve(tenantId, userId);
+    if (roles.includes('BUSINESS_OWNER')) return 'OWNER';
 
     const course = await this.db.getRepository(Course).findOne({
       where: { tenantId, id: courseId },
     });
-    if (!course) return false;
-    if (course.responsibleTrainerId === userId) return true;
+    if (!course) return null;
 
-    const courseTrainer = await this.db.getRepository(CourseTrainer).findOne({
-      where: { tenantId, courseId, userId },
+    if (roles.includes('STAFF_MEMBER')) {
+      if (permissions.includes('courses.manage_studio') ||
+          course.responsibleTrainerId === userId) return 'TRAINER';
+
+      const courseTrainer = await this.db.getRepository(CourseTrainer).findOne({
+        where: { tenantId, courseId, userId },
+      });
+      if (courseTrainer) return 'TRAINER';
+    }
+
+    // Members do not see draft courses, not even as participants.
+    if (course.status === 'DRAFT') return null;
+
+    const approved = await this.db.getRepository(CourseEnrollment).findOne({
+      where: { tenantId, courseId, userId, status: 'APPROVED' },
     });
-    return !!courseTrainer;
+    return approved ? 'MEMBER' : null;
   }
 
-  private async owner(
-    tenantId: string, userId: string,
-  ): Promise<boolean> {
-    const access = await this.roles.resolve(tenantId, userId);
-    return access.roles.includes('BUSINESS_OWNER');
+  private async readable(
+    messages: CourseMessage[], access: MessageAccess, userId: string,
+  ): Promise<CourseMessage[]> {
+    if (access === null) return [];
+    if (access === 'OWNER') return messages;
+
+    const visible = messages.filter(message =>
+      message.status === 'PUBLISHED' ||
+      (access === 'TRAINER' && message.authorUserId === userId));
+    if (access === 'TRAINER') return visible;
+
+    const lessonIds = [
+      ...new Set(visible.flatMap(({ lessonId }) => lessonId ?? [])),
+    ];
+    if (lessonIds.length === 0) return visible;
+
+    const drafts = await this.db.getRepository(Lesson).find({
+      select: { id: true },
+      where: { id: In(lessonIds), status: 'DRAFT' },
+    });
+    const draftIds = new Set(drafts.map(({ id }) => id));
+    return visible.filter(({ lessonId }) => !lessonId || !draftIds.has(lessonId));
   }
 
   private async canRead(
     message: CourseMessage, userId: string,
   ): Promise<boolean> {
-    if (await this.owner(message.tenantId, userId)) return true;
-
-    const trainer = await this.trainerAccess(
+    const access = await this.access(
       message.tenantId, message.courseId, userId,
     );
-    if (trainer) {
-      return message.status === 'PUBLISHED' ||
-        message.authorUserId === userId;
-    }
+    return (await this.readable([message], access, userId)).length === 1;
+  }
 
-    if (message.status !== 'PUBLISHED') return false;
-
-    const approved = await this.db.getRepository(CourseEnrollment).findOne({
-      where: {
-        tenantId: message.tenantId,
-        courseId: message.courseId,
-        userId,
-        status: 'APPROVED',
-      },
-    });
-    return !!approved;
+  private mayManage(
+    message: CourseMessage, access: MessageAccess, userId: string,
+  ): boolean {
+    return access === 'OWNER' ||
+      (access === 'TRAINER' && message.authorUserId === userId);
   }
 
   private async canManage(
     message: CourseMessage, userId: string,
   ): Promise<boolean> {
-    if (await this.owner(message.tenantId, userId)) return true;
-    if (message.authorUserId !== userId) return false;
-    return this.trainerAccess(
-      message.tenantId, message.courseId, userId,
+    return this.mayManage(
+      message,
+      await this.access(message.tenantId, message.courseId, userId),
+      userId,
     );
   }
 
@@ -100,8 +128,8 @@ export class CourseMessagesService {
     userId: string, dto: CreateCourseMessageDto,
   ): Promise<CourseMessage> {
     await this.scope(tenantId, courseId, lessonId ?? undefined);
-    if (!(await this.owner(tenantId, userId)) &&
-        !(await this.trainerAccess(tenantId, courseId, userId))) {
+    const access = await this.access(tenantId, courseId, userId);
+    if (access !== 'OWNER' && access !== 'TRAINER') {
       throw new ForbiddenException('Message creation not permitted');
     }
     this.validate(dto.subject, dto.body);
@@ -122,11 +150,40 @@ export class CourseMessagesService {
       where: { tenantId, courseId, lessonId: lessonId ?? IsNull() },
       order: { createdAt: 'DESC' },
     });
-    const result: CourseMessage[] = [];
-    for (const message of messages) {
-      if (await this.canRead(message, userId)) result.push(message);
-    }
-    return result;
+    const access = await this.access(tenantId, courseId, userId);
+    return this.readable(messages, access, userId);
+  }
+
+  /** Course and lesson messages together, newest first. */
+  async listAll(
+    tenantId: string, courseId: string, userId: string,
+  ): Promise<CourseMessageView[]> {
+    await this.scope(tenantId, courseId);
+    const access = await this.access(tenantId, courseId, userId);
+    if (access === null) return [];
+
+    const messages = await this.readable(
+      await this.db.getRepository(CourseMessage).find({
+        where: { tenantId, courseId },
+        order: { createdAt: 'DESC' },
+      }),
+      access, userId,
+    );
+    const authors = messages.length === 0
+      ? []
+      : await this.db.getRepository(User).find({
+        select: { id: true, firstName: true, lastName: true },
+        where: { id: In(messages.map(({ authorUserId }) => authorUserId)) },
+      });
+    const names = new Map(
+      authors.map(user => [user.id, `${user.firstName} ${user.lastName}`]),
+    );
+
+    return messages.map(message => ({
+      ...message,
+      authorName: names.get(message.authorUserId) ?? null,
+      canManage: this.mayManage(message, access, userId),
+    }));
   }
 
   private assertMessageScope(

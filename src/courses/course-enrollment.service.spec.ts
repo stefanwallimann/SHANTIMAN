@@ -86,6 +86,22 @@ describe('CourseEnrollment permissions', () => {
       .rejects.toThrow("Enrollment decision not permitted");
   });
 
+  it.each([
+    ["BUSINESS_OWNER", "owner", true],
+    ["STAFF_MEMBER", "trainer", false],
+  ])("lists candidates for %s, email: %s %s", async (role, actor, email) => {
+    const service = setup([role]);
+    const query = vi.fn().mockResolvedValue([]);
+    (service as any).dataSource = { query };
+    await service.listCandidates("t", "c", actor);
+    expect(query.mock.calls[0][1]).toEqual(["t", "c", email]);
+  });
+
+  it("hides candidates from trainers who are not responsible", async () => {
+    await expect(setup(["STAFF_MEMBER"]).listCandidates("t", "c", "other"))
+      .rejects.toThrow("Enrollment decision not permitted");
+  });
+
   it("rejects participant listing for MEMBER", async () => {
     const service = setup(["MEMBER"]);
     const find = vi.fn();

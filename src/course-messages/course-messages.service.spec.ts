@@ -5,9 +5,10 @@ import { CourseMessage } from './entities/course-message.entity.js';
 import { Course } from '../courses/entities/course.entity.js';
 import { Lesson } from '../lessons/entities/lesson.entity.js';
 import { CourseTrainer } from '../courses/entities/course-trainer.entity.js';
+import { User } from '../users/entities/user.entity.js';
 import { CourseEnrollment } from '../courses/entities/course-enrollment.entity.js';
 
-function setup(roles: string[] = []) {
+function setup(roles: string[] = [], permissions: string[] = []) {
   const message = {
     id: 'm', tenantId: 't', courseId: 'c',
     lessonId: null, authorUserId: 'author',
@@ -29,6 +30,7 @@ function setup(roles: string[] = []) {
     }],
     [Lesson, {
       findOne: vi.fn().mockResolvedValue({ id: 'l' }),
+      find: vi.fn().mockResolvedValue([]),
     }],
     [CourseTrainer, {
       findOne: vi.fn().mockResolvedValue(null),
@@ -36,17 +38,81 @@ function setup(roles: string[] = []) {
     [CourseEnrollment, {
       findOne: vi.fn().mockResolvedValue(null),
     }],
+    [User, {
+      find: vi.fn().mockResolvedValue([
+        { id: 'author', firstName: 'Anna', lastName: 'Muster' },
+      ]),
+    }],
   ]);
 
   const db = {
     getRepository: vi.fn((entity) => repos.get(entity)),
   };
   const resolver = {
-    resolve: vi.fn().mockResolvedValue({ roles, permissions: [] }),
+    resolve: vi.fn().mockResolvedValue({ roles, permissions }),
   };
   const service = new CourseMessagesService(db as any, resolver as any);
   return { service, repos, message };
 }
+
+describe('CourseMessages overview and visibility', () => {
+  const approve = (x: ReturnType<typeof setup>) =>
+    x.repos.get(CourseEnrollment).findOne.mockResolvedValue({ status: 'APPROVED' });
+
+  it('names the author and marks manageable messages', async () => {
+    const x = setup(['STAFF_MEMBER']);
+    x.repos.get(CourseMessage).find.mockResolvedValue([
+      x.message, { ...x.message, id: 'draft', authorUserId: 'other' },
+      { ...x.message, id: 'pub', authorUserId: 'other', status: 'PUBLISHED' },
+    ]);
+    expect(await x.service.listAll('t', 'c', 'author')).toEqual([
+      expect.objectContaining({ id: 'm', authorName: 'Anna Muster', canManage: true }),
+      expect.objectContaining({ id: 'pub', authorName: null, canManage: false }),
+    ]);
+  });
+
+  it('hides messages of draft lessons from participants', async () => {
+    const x = setup(['MEMBER']);
+    approve(x);
+    x.repos.get(CourseMessage).find.mockResolvedValue([
+      { ...x.message, id: 'a', status: 'PUBLISHED', lessonId: 'draft' },
+      { ...x.message, id: 'b', status: 'PUBLISHED', lessonId: 'l' },
+      { ...x.message, id: 'c' },
+    ]);
+    x.repos.get(Lesson).find.mockResolvedValue([{ id: 'draft' }]);
+    const result = await x.service.listAll('t', 'c', 'member');
+    expect(result.map(({ id }) => id)).toEqual(['b']);
+    expect(result[0].canManage).toBe(false);
+  });
+
+  it('hides messages of a draft course from participants', async () => {
+    const x = setup(['MEMBER']);
+    approve(x);
+    x.message.status = 'PUBLISHED';
+    x.repos.get(Course).findOne.mockResolvedValue({ id: 'c', status: 'DRAFT' });
+    expect(await x.service.listAll('t', 'c', 'member')).toEqual([]);
+    await expect(x.service.get('t', 'c', 'm', 'member')).rejects.toThrow('not found');
+  });
+
+  it('shows nothing without an approved enrollment', async () => {
+    const x = setup(['MEMBER']);
+    x.message.status = 'PUBLISHED';
+    expect(await x.service.listAll('t', 'c', 'member')).toEqual([]);
+  });
+
+  it.each([
+    [['STAFF_MEMBER'], true],
+    [['MEMBER'], false],
+  ])('courses.manage_studio lets %s write: %s', async (roles, allowed) => {
+    const x = setup(roles, ['courses.manage_studio']);
+    const result = x.service.create('t', 'c', null, 'other', {
+      subject: 'Hallo', body: 'Text',
+    });
+    await (allowed
+      ? expect(result).resolves.toMatchObject({ status: 'DRAFT' })
+      : expect(result).rejects.toThrow('not permitted'));
+  });
+});
 
 describe('CourseMessages permissions and CRUD', () => {
   it('owner can update foreign message', async () => {

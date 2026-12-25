@@ -20,6 +20,12 @@ export class CourseMessagesController {
     return this.service.list(t, c, null, u);
   }
 
+  /** Must stay above ':messageId'. */
+  @Get('all')
+  listAll(@TenantId() t: string, @Param('courseId') c: string, @UserId() u: string) {
+    return this.service.listAll(t, c, u);
+  }
+
   @Post()
   create(@TenantId() t: string, @Param('courseId') c: string,
     @UserId() u: string, @Body() dto: CreateCourseMessageDto) {

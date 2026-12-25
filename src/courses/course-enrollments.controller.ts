@@ -25,6 +25,15 @@ export class CourseEnrollmentsController {
     return this.service.listCourseParticipants(tenantId, courseId, actorId);
   }
 
+  @Get('candidates')
+  listCandidates(
+    @TenantId() tenantId: string,
+    @Param('courseId') courseId: string,
+    @UserId() actorId: string,
+  ) {
+    return this.service.listCandidates(tenantId, courseId, actorId);
+  }
+
   @Post()
   request(
     @TenantId() tenantId: string,

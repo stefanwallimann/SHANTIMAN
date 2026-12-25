@@ -15,6 +15,13 @@ export type CourseParticipant = CourseEnrollment & {
   lastName: string | null;
 };
 
+export interface EnrollmentCandidate {
+  userId: string;
+  firstName: string;
+  lastName: string;
+  email: string | null;
+}
+
 @Injectable()
 export class CourseEnrollmentService {
   constructor(
@@ -368,6 +375,38 @@ export class CourseEnrollmentService {
 
       return repo.save(enrollment);
     });
+  }
+
+  /**
+   * Studio users without an active enrollment, for direct admission. Only
+   * owners, who can read all users anyway, also get the email address.
+   */
+  async listCandidates(
+    tenantId: string, courseId: string, actorId: string,
+  ): Promise<EnrollmentCandidate[]> {
+    await this.assertCanDecide(tenantId, courseId, actorId);
+    const { roles } = await this.roleResolver.resolve(tenantId, actorId);
+
+    return this.dataSource.query(
+      `SELECT u.id AS "userId", u."firstName", u."lastName",
+              CASE WHEN $3::boolean THEN u.email END AS "email"
+       FROM tenant_users tu
+       INNER JOIN users u ON u.id = tu.user_id
+       WHERE tu.tenant_id = $1
+         AND u."isActive"
+         AND NOT EXISTS (
+           SELECT 1 FROM user_roles ur
+           INNER JOIN roles r ON r.id = ur."rolesId"
+           WHERE ur."usersId" = u.id AND r.name = 'SUPER_ADMIN'
+         )
+         AND NOT EXISTS (
+           SELECT 1 FROM course_enrollments e
+           WHERE e.tenant_id = tu.tenant_id AND e.course_id = $2
+             AND e.user_id = u.id AND e.status IN ('PENDING', 'APPROVED')
+         )
+       ORDER BY u."lastName", u."firstName"`,
+      [tenantId, courseId, roles.includes('BUSINESS_OWNER')],
+    );
   }
 
   /**
