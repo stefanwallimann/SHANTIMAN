@@ -11,6 +11,8 @@ import {
   RemindersService,
 } from './reminders.service.js';
 
+import { loggableError } from '../common/safe-logging.js';
+
 @Injectable()
 export class RemindersScheduler {
 
@@ -46,7 +48,7 @@ export class RemindersScheduler {
 
       console.error(
         '[Reminder] Expiration failed',
-        error,
+        loggableError(error),
       );
     }
   }
@@ -78,7 +80,7 @@ export class RemindersScheduler {
 
       console.error(
         '[Reminder] Credit scan failed',
-        error,
+        loggableError(error),
       );
     }
   }

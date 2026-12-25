@@ -32,6 +32,8 @@ import {
   ReminderJobResult,
 } from './interfaces/reminder-job-result.interface.js';
 
+import { loggableError } from '../common/safe-logging.js';
+
 @Injectable()
 export class RemindersService {
 
@@ -205,7 +207,7 @@ export class RemindersService {
         console.error(
           '[Reminder][Membership]',
           tenant.id,
-          error,
+          loggableError(error),
         );
       }
     }
@@ -272,7 +274,7 @@ export class RemindersService {
         console.error(
           '[Reminder][Credits]',
           tenant.id,
-          error,
+          loggableError(error),
         );
       }
     }

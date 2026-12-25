@@ -7,11 +7,13 @@ import { NestFactory }
 
 import { AppModule }
   from './app.module.js';
+import { SafeConsoleLogger } from './common/safe-logging.js';
 
 async function bootstrap() {
   const app =
     await NestFactory.create(
       AppModule,
+      { logger: new SafeConsoleLogger() },
     );
 
 

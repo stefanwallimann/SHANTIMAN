@@ -83,6 +83,8 @@ import { BillingModule } from './billing/billing.module.js';
 import { StudioRolesModule }
   from './studio-roles/studio-roles.module.js';
 
+import { DatabaseLogger } from './common/safe-logging.js';
+
 @Module({
   imports: [
     StudioRolesModule,
@@ -109,7 +111,8 @@ import { StudioRolesModule }
 
       synchronize: false,
 
-      logging: true,
+      // Values (email addresses, hashes) are logged only when switched on.
+      logger: new DatabaseLogger(process.env.DB_LOG_QUERIES === 'true'),
 
       entities: [
         Course,
