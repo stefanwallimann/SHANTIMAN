@@ -52,7 +52,7 @@ function setup(options: {
       if (entity.name === 'Course') {
         return { findOne: vi.fn().mockResolvedValue(course) };
       }
-      if (entity.name === 'LessonTrainer') {
+      if (entity.name === 'CourseTrainer') {
         return {
           findOne: vi.fn().mockResolvedValue(
             options.assigned ? { userId: 'other' } : null,
@@ -94,7 +94,7 @@ describe('LessonAttendanceService', () => {
     ).resolves.toBeUndefined();
   });
 
-  it('allows assigned lesson trainer', async () => {
+  it('allows a trainer assigned to the course', async () => {
     const { service } = setup({
       roles: ['STAFF_MEMBER'],
       assigned: true,

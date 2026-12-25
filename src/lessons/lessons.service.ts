@@ -1,11 +1,12 @@
 import { ConflictException, Injectable, NotFoundException, ForbiddenException } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository, DataSource, In, Not } from 'typeorm';
+import { Repository, DataSource, EntityManager, In, Not } from 'typeorm';
 
 import { Lesson } from './entities/lesson.entity.js';
 import { CoursesService } from '../courses/courses.service.js';
 import { LessonAttendanceService } from './lesson-attendance.service.js';
+import { LessonTrainersService } from './lesson-trainers.service.js';
 import { CreateLessonDto } from './dto/create-lesson.dto.js';
 import { UpdateLessonDto } from './dto/update-lesson.dto.js';
 import { generateWeeklyLessonDates } from './lesson-recurrence.utils.js';
@@ -19,7 +20,24 @@ export class LessonsService {
     private readonly coursesService: CoursesService,
     private readonly dataSource: DataSource,
     private readonly attendanceService: LessonAttendanceService,
+    private readonly lessonTrainers: LessonTrainersService,
   ) {}
+
+  private async saveNew(lessons: Lesson[], actorUserId: string, manager: EntityManager): Promise<Lesson[]> {
+    const saved = await manager.save(Lesson, lessons);
+    await this.lessonTrainers.assignDefault(
+      manager, saved[0].tenantId, saved[0].courseId,
+      saved.map(({ id }) => id), actorUserId,
+    );
+    return saved;
+  }
+
+  private async createOne(lesson: Lesson, actorUserId: string): Promise<Lesson> {
+    const [saved] = await this.dataSource.transaction(
+      manager => this.saveNew([lesson], actorUserId, manager),
+    );
+    return saved;
+  }
 
   async create(
     tenantId: string,
@@ -47,7 +65,7 @@ export class LessonsService {
       isRecurrenceException: false,
     });
 
-    return this.lessons.save(lesson);
+    return this.createOne(lesson, actorUserId);
   }
 
   async findAll(
@@ -240,7 +258,7 @@ export class LessonsService {
         }),
       );
 
-      return manager.save(Lesson, lessons);
+      return this.saveNew(lessons, actorUserId, manager);
     });
   }
 
@@ -403,6 +421,6 @@ export class LessonsService {
         dto.cancellationDeadlineOverrideMinutes ?? null,
     });
 
-    return this.lessons.save(replacement);
+    return this.createOne(replacement, actorUserId);
   }
 }

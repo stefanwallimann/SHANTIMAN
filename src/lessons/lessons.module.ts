@@ -4,6 +4,9 @@ import { AuthModule } from '../auth/auth.module.js';
 import { LessonsService } from './lessons.service.js';
 import { LessonCheckinService } from './lesson-checkin.service.js';
 import { LessonAttendanceService } from './lesson-attendance.service.js';
+import { LessonConflictsService } from './lesson-conflicts.service.js';
+import { LessonPlanningController } from './lesson-planning.controller.js';
+import { LessonTrainersService } from './lesson-trainers.service.js';
 import { LessonsController } from './lessons.controller.js';
 import { TypeOrmModule } from '@nestjs/typeorm';
 
@@ -18,8 +21,11 @@ import { LessonAttendance } from './entities/lesson-attendance.entity.js';
     AuthModule,
     TypeOrmModule.forFeature([Lesson, LessonTrainer, LessonCheckin, LessonAttendance]),
   ],
-  controllers: [LessonsController],
-  providers: [LessonsService, LessonCheckinService, LessonAttendanceService],
+  controllers: [LessonsController, LessonPlanningController],
+  providers: [
+    LessonsService, LessonCheckinService, LessonAttendanceService,
+    LessonTrainersService, LessonConflictsService,
+  ],
   exports: [
     TypeOrmModule,
   ],

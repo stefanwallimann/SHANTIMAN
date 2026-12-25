@@ -35,6 +35,15 @@ export class CoursesController {
     return this.service.findAll(tenantId, actorId);
   }
 
+  /** Must stay above ':courseId'. */
+  @Get('managed')
+  findManaged(
+    @TenantId() tenantId: string,
+    @UserId() actorId: string,
+  ) {
+    return this.service.findManaged(tenantId, actorId);
+  }
+
   @Get(':courseId')
   findOne(
     @TenantId() tenantId: string,

@@ -1,7 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { CourseTrainersService } from './course-trainers.service.js';
-import { CourseTrainer } from './entities/course-trainer.entity.js';
-import { LessonTrainer } from '../lessons/entities/lesson-trainer.entity.js';
 
 describe('CourseTrainersService', () => {
   let roles: Record<string, string[]>;
@@ -22,7 +20,7 @@ describe('CourseTrainersService', () => {
     for (const m of ['setLock', 'where', 'andWhere']) query[m] = () => query;
     manager = {
       getRepository: () => ({ createQueryBuilder: () => query }),
-      delete: vi.fn().mockResolvedValue({ affected: 1 }),
+      query: vi.fn().mockResolvedValue([[], 1]),
     };
     insert = { execute: vi.fn(), values: vi.fn(() => insert) };
     for (const m of ['insert', 'into', 'orIgnore']) insert[m] = () => insert;
@@ -57,20 +55,29 @@ describe('CourseTrainersService', () => {
     courses.assertCanManageCourse.mockRejectedValue(new Error('denied'));
     await expect(service.list('t', 'c', 'member')).rejects.toThrow('denied');
     await expect(service.add('t', 'c', 'member', 'trainer')).rejects.toThrow('denied');
+    await expect(service.listCandidates('t', 'c', 'member')).rejects.toThrow('denied');
   });
 
   it.each(['owner', 'lead'])('%s removes a trainer', async (actor) => {
     await service.remove('t', 'c', actor, 'trainer');
-    const scope = { tenantId: 't', courseId: 'c', userId: 'trainer' };
-    expect(manager.delete.mock.calls).toEqual([
-      [LessonTrainer, scope], [CourseTrainer, scope],
-    ]);
+    const [course, lessons] = manager.query.mock.calls;
+    expect(course[0]).toContain('DELETE FROM course_trainers');
+    expect(lessons[0]).toContain('DELETE FROM lesson_trainers');
+    expect(lessons[0]).toContain("l.status <> 'COMPLETED' AND l.starts_at > now()");
+    expect(course[1]).toEqual(['t', 'trainer', 'c']);
+    expect(lessons[1]).toEqual(['t', 'trainer', 'c']);
   });
 
   it.each(['trainer', 'member'])('%s may not remove trainers', async (actor) => {
     await expect(service.remove('t', 'c', actor, 'trainer'))
       .rejects.toThrow('not permitted');
-    expect(manager.delete).not.toHaveBeenCalled();
+    expect(manager.query).not.toHaveBeenCalled();
+  });
+
+  it('rejects removing someone who is not a trainer', async () => {
+    manager.query.mockResolvedValue([[], 0]);
+    await expect(service.remove('t', 'c', 'owner', 'trainer'))
+      .rejects.toThrow('Course trainer not found');
   });
 
   it('keeps the responsible trainer', async () => {

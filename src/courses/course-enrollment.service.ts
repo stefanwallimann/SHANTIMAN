@@ -35,18 +35,22 @@ export class CourseEnrollmentService {
   async assertCanDecide(
     tenantId: string, courseId: string, actorId: string,
   ): Promise<void> {
+    if (!(await this.canDecide(tenantId, courseId, actorId))) {
+      throw new ForbiddenException('Enrollment decision not permitted');
+    }
+  }
+
+  private async canDecide(
+    tenantId: string, courseId: string, actorId: string,
+  ): Promise<boolean> {
     const course = await this.coursesService.findOne(tenantId, courseId);
     const access = await this.roleResolver.resolve(tenantId, actorId);
 
-    if (access.roles.includes('BUSINESS_OWNER')) return;
-
-    if (
-      access.roles.includes('STAFF_MEMBER') &&
-      course.responsibleTrainerId === actorId
-    ) return;
-
-    throw new ForbiddenException('Enrollment decision not permitted');
+    return access.roles.includes('BUSINESS_OWNER') ||
+      (access.roles.includes('STAFF_MEMBER') &&
+        course.responsibleTrainerId === actorId);
   }
+
   async requestEnrollment(
     tenantId: string,
     courseId: string,
@@ -366,12 +370,23 @@ export class CourseEnrollmentService {
     });
   }
 
+  /**
+   * Other trainers need the names to record attendance; requests and their
+   * decisions are only for those who decide.
+   */
   async listCourseParticipants(
     tenantId: string, courseId: string, actorId: string,
   ): Promise<CourseParticipant[]> {
-    await this.assertCanDecide(tenantId, courseId, actorId);
+    const decides = await this.canDecide(tenantId, courseId, actorId);
+    if (!decides) {
+      await this.coursesService.assertCanManageCourse(tenantId, courseId, actorId);
+    }
     const enrollments = await this.enrollments.find({
-      where: { tenantId, courseId },
+      where: {
+        tenantId,
+        courseId,
+        ...(decides ? {} : { status: In(["APPROVED", "ENDED"]) }),
+      },
       order: { requestedAt: "ASC" },
     });
 

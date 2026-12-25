@@ -376,5 +376,14 @@ describe('CourseResponsibilityService', () => {
       ]);
       expect(writes()[2][0]).toContain("name = 'MEMBER'");
     });
+
+    it("ends trainer assignments of a former SECONDARY who is not staff", async () => {
+      vi.mocked(service.isStaffMember).mockResolvedValue(false);
+      await service.removeSecondaryOwner(tenantId, ownerId);
+      const trainer = writes().filter(([sql]) => String(sql).includes("_trainers"));
+      expect(trainer.map(([, params]) => params)).toEqual([
+        [tenantId, secondaryId, null], [tenantId, secondaryId, null],
+      ]);
+    });
   });
 });

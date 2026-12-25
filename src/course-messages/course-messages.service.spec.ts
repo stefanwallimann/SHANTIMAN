@@ -5,7 +5,6 @@ import { CourseMessage } from './entities/course-message.entity.js';
 import { Course } from '../courses/entities/course.entity.js';
 import { Lesson } from '../lessons/entities/lesson.entity.js';
 import { CourseTrainer } from '../courses/entities/course-trainer.entity.js';
-import { LessonTrainer } from '../lessons/entities/lesson-trainer.entity.js';
 import { CourseEnrollment } from '../courses/entities/course-enrollment.entity.js';
 
 function setup(roles: string[] = []) {
@@ -32,9 +31,6 @@ function setup(roles: string[] = []) {
       findOne: vi.fn().mockResolvedValue({ id: 'l' }),
     }],
     [CourseTrainer, {
-      findOne: vi.fn().mockResolvedValue(null),
-    }],
-    [LessonTrainer, {
       findOne: vi.fn().mockResolvedValue(null),
     }],
     [CourseEnrollment, {
@@ -148,18 +144,18 @@ describe('CourseMessages trainer assignments', () => {
     ).resolves.toMatchObject({ subject: 'Updated' });
   });
 
-  it('LessonTrainer can update own assigned lesson message', async () => {
+  it('CourseTrainer can update own lesson message', async () => {
     const x = setup(['STAFF_MEMBER']);
     x.message.lessonId = 'l';
     x.message.authorUserId = 'trainer';
-    x.repos.get(LessonTrainer).findOne.mockResolvedValue({ userId: 'trainer' });
+    x.repos.get(CourseTrainer).findOne.mockResolvedValue({ userId: 'trainer' });
 
     await expect(
       x.service.update('t', 'c', 'm', 'trainer', { body: 'Updated' }),
     ).resolves.toMatchObject({ body: 'Updated' });
   });
 
-  it('LessonTrainer cannot update another lesson message', async () => {
+  it('STAFF_MEMBER without course assignment cannot update a lesson message', async () => {
     const x = setup(['STAFF_MEMBER']);
     x.message.lessonId = 'other-lesson';
     x.message.authorUserId = 'trainer';
@@ -310,11 +306,11 @@ describe('CourseMessages dynamic visibility I3-B', () => {
       .resolves.toMatchObject({ id: 'm' });
   });
 
-  it('LessonTrainer reads published assigned lesson message', async () => {
+  it('CourseTrainer reads published lesson message', async () => {
     const x = setup(['STAFF_MEMBER']);
     x.message.status = 'PUBLISHED';
     x.message.lessonId = 'l';
-    x.repos.get(LessonTrainer).findOne.mockResolvedValue({ userId: 'trainer' });
+    x.repos.get(CourseTrainer).findOne.mockResolvedValue({ userId: 'trainer' });
 
     await expect(x.service.get('t','c','m','trainer','l'))
       .resolves.toMatchObject({ id: 'm', lessonId: 'l' });

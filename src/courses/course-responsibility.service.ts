@@ -1,6 +1,8 @@
 import { Injectable, ConflictException, ForbiddenException, NotFoundException } from '@nestjs/common';
 import { DataSource, EntityManager } from 'typeorm';
 
+import { removeTrainerAssignments } from './trainer-assignments.js';
+
 export type OwnerRank = "PRIMARY" | "SECONDARY";
 
 export interface StudioOwner {
@@ -208,17 +210,7 @@ export class CourseResponsibilityService {
         tenantId, targetUserId, await this.getPrimaryOwnerId(tenantId, manager), manager,
       );
 
-      await manager.query(
-        `DELETE FROM lesson_trainers
-         WHERE tenant_id = $1 AND user_id = $2`,
-        [tenantId, targetUserId],
-      );
-
-      await manager.query(
-        `DELETE FROM course_trainers
-         WHERE tenant_id = $1 AND user_id = $2`,
-        [tenantId, targetUserId],
-      );
+      await removeTrainerAssignments(manager, tenantId, targetUserId);
 
       // TypeORM returns [rows, affected] for DELETE ... RETURNING.
       const [removed]: [Array<{ user_id: string }>, number] = await manager.query(
@@ -295,7 +287,8 @@ export class CourseResponsibilityService {
 
   /**
    * Other roles of the user are kept; without one they become a MEMBER, so
-   * they can still log in. Their courses go to the PRIMARY.
+   * they can still log in. Their courses go to the PRIMARY. Trainer
+   * assignments end unless they are also STAFF_MEMBER.
    */
   async removeSecondaryOwner(tenantId: string, actorUserId: string): Promise<void> {
     await this.dataSource.transaction(async (manager) => {
@@ -312,6 +305,10 @@ export class CourseResponsibilityService {
          WHERE tenant_id = $1 AND user_id = $2 AND owner_rank = 'SECONDARY'`,
         [tenantId, secondary.userId],
       );
+      // Trainers must be owner or staff.
+      if (!(await this.isStaffMember(tenantId, secondary.userId, manager))) {
+        await removeTrainerAssignments(manager, tenantId, secondary.userId);
+      }
       await this.ensureSystemRole(tenantId, secondary.userId, manager);
     });
   }

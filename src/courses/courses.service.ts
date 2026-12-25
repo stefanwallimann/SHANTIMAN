@@ -1,6 +1,6 @@
 import { Injectable, ForbiddenException, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository, DataSource, Not } from 'typeorm';
+import { Repository, DataSource, In, Not } from 'typeorm';
 
 import { Course } from './entities/course.entity.js';
 import { CourseEnrollment } from './entities/course-enrollment.entity.js';
@@ -90,6 +90,41 @@ export class CoursesService {
     });
 
     return canViewDrafts ? courses : courses.map(withoutRemarks);
+  }
+
+  /** Courses the user may manage, see assertCanManageCourse. */
+  async findManaged(
+    tenantId: string,
+    actorUserId: string,
+  ): Promise<Array<Course & { isResponsible: boolean }>> {
+    const { roles, permissions } = await this.roleResolver.resolve(
+      tenantId, actorUserId,
+    );
+    const isStaff = roles.includes("STAFF_MEMBER");
+    const managesAll = roles.includes("BUSINESS_OWNER") ||
+      (isStaff && permissions.includes("courses.manage_studio"));
+
+    if (!managesAll && !isStaff) return [];
+
+    const assigned: Array<{ id: string }> = managesAll
+      ? []
+      : await this.dataSource.query(
+        `SELECT course_id AS id FROM course_trainers
+         WHERE tenant_id = $1 AND user_id = $2`,
+        [tenantId, actorUserId],
+      );
+    const courses = await this.courses.find({
+      where: managesAll ? { tenantId } : [
+        { tenantId, responsibleTrainerId: actorUserId },
+        { tenantId, id: In(assigned.map(({ id }) => id)) },
+      ],
+      order: { createdAt: "DESC" },
+    });
+
+    return courses.map(course => ({
+      ...course,
+      isResponsible: course.responsibleTrainerId === actorUserId,
+    }));
   }
 
   async findOne(tenantId: string, courseId: string): Promise<Course> {

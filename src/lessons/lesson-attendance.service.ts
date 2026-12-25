@@ -5,9 +5,9 @@ import {
 import { DataSource } from 'typeorm';
 
 import { Lesson } from './entities/lesson.entity.js';
-import { LessonTrainer } from './entities/lesson-trainer.entity.js';
 import { LessonAttendance } from './entities/lesson-attendance.entity.js';
 import { Course } from '../courses/entities/course.entity.js';
+import { CourseTrainer } from '../courses/entities/course-trainer.entity.js';
 import { CourseEnrollment } from '../courses/entities/course-enrollment.entity.js';
 import { TenantRoleResolverService } from '../auth/tenant-role-resolver.service.js';
 
@@ -48,8 +48,8 @@ export class LessonAttendanceService {
 
     if (course.responsibleTrainerId === actorId) return;
 
-    const assigned = await this.dataSource.getRepository(LessonTrainer).findOne({
-      where: { tenantId, courseId, lessonId, userId: actorId },
+    const assigned = await this.dataSource.getRepository(CourseTrainer).findOne({
+      where: { tenantId, courseId, userId: actorId },
     });
 
     if (!assigned) {

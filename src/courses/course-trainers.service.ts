@@ -4,11 +4,11 @@ import {
 import { DataSource } from 'typeorm';
 
 import { TenantRoleResolverService } from '../auth/tenant-role-resolver.service.js';
-import { LessonTrainer } from '../lessons/entities/lesson-trainer.entity.js';
 import { CoursesService } from './courses.service.js';
 import { CourseResponsibilityService } from './course-responsibility.service.js';
 import { Course } from './entities/course.entity.js';
 import { CourseTrainer } from './entities/course-trainer.entity.js';
+import { removeTrainerAssignments } from './trainer-assignments.js';
 
 export interface CourseTrainerView {
   userId: string;
@@ -17,6 +17,10 @@ export interface CourseTrainerView {
   assignedAt: Date;
   isResponsible: boolean;
 }
+
+export type TrainerCandidate = Pick<
+  CourseTrainerView, 'userId' | 'firstName' | 'lastName'
+>;
 
 @Injectable()
 export class CourseTrainersService {
@@ -41,6 +45,35 @@ export class CourseTrainersService {
          ON c.tenant_id = ct.tenant_id AND c.id = ct.course_id
        INNER JOIN users u ON u.id = ct.user_id
        WHERE ct.tenant_id = $1 AND ct.course_id = $2
+       ORDER BY u."lastName", u."firstName"`,
+      [tenantId, courseId],
+    );
+  }
+
+  /** Owners and staff who are not yet trainers of the course. */
+  async listCandidates(
+    tenantId: string, courseId: string, actorId: string,
+  ): Promise<TrainerCandidate[]> {
+    await this.coursesService.assertCanManageCourse(tenantId, courseId, actorId);
+
+    return this.dataSource.query(
+      `SELECT u.id AS "userId", u."firstName", u."lastName"
+       FROM tenant_users tu
+       INNER JOIN users u ON u.id = tu.user_id
+       WHERE tu.tenant_id = $1
+         AND u."isActive"
+         AND EXISTS (
+           SELECT 1 FROM tenant_user_roles tur
+           INNER JOIN roles r ON r.id = tur.role_id
+           WHERE tur.tenant_id = tu.tenant_id AND tur.user_id = tu.user_id
+             AND r.is_system_role = true
+             AND r.name IN ('BUSINESS_OWNER', 'STAFF_MEMBER')
+         )
+         AND NOT EXISTS (
+           SELECT 1 FROM course_trainers ct
+           WHERE ct.tenant_id = tu.tenant_id AND ct.user_id = tu.user_id
+             AND ct.course_id = $2
+         )
        ORDER BY u."lastName", u."firstName"`,
       [tenantId, courseId],
     );
@@ -94,13 +127,11 @@ export class CourseTrainersService {
         throw new ConflictException('Transfer course responsibility first');
       }
 
-      // lesson_trainers references course_trainers (RESTRICT).
-      await manager.delete(LessonTrainer, { tenantId, courseId, userId });
-      const result = await manager.delete(
-        CourseTrainer, { tenantId, courseId, userId },
+      const removed = await removeTrainerAssignments(
+        manager, tenantId, userId, courseId,
       );
 
-      if (result.affected !== 1) {
+      if (removed !== 1) {
         throw new NotFoundException('Course trainer not found');
       }
     });

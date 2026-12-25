@@ -12,6 +12,7 @@ describe('LessonsService', () => {
   const actorId = 'user-1';
 
   let service: LessonsService;
+  let lessonTrainers: { assignDefault: ReturnType<typeof vi.fn> };
   let dataSource: { transaction: ReturnType<typeof vi.fn> };
   let manager: { query: ReturnType<typeof vi.fn>; create: ReturnType<typeof vi.fn>; save: ReturnType<typeof vi.fn>; update: ReturnType<typeof vi.fn> };
   let repository: {
@@ -48,7 +49,9 @@ describe('LessonsService', () => {
     manager = {
       query: vi.fn().mockResolvedValue([{ timezone: "Europe/Zurich" }]),
       create: vi.fn((_entity, values) => values),
-      save: vi.fn(async (_entity, values) => values),
+      save: vi.fn(async (_entity, values) => values.length === 1
+        ? [await repository.save(values[0])]
+        : values),
       update: vi.fn().mockResolvedValue({ affected: 2 }),
     };
     dataSource = {
@@ -61,6 +64,7 @@ describe('LessonsService', () => {
       coursesService as unknown as CoursesService,
       dataSource as unknown as DataSource,
       attendanceService as any,
+      (lessonTrainers = { assignDefault: vi.fn() }) as any,
     );
   });
 
@@ -74,6 +78,17 @@ describe('LessonsService', () => {
     expect(coursesService.assertCanManageCourse).toHaveBeenCalledWith(
       tenantId, courseId, actorId,
     );
+  });
+
+  it('plans the default trainer for new lessons', async () => {
+    const dto = { startsAt: '2027-01-10T10:00:00Z' };
+    await service.create(tenantId, courseId, actorId, dto);
+    expect(lessonTrainers.assignDefault).toHaveBeenLastCalledWith(
+      manager, tenantId, courseId, ['lesson-1'], actorId,
+    );
+
+    await service.createWeeklySeries(tenantId, courseId, actorId, dto, 3);
+    expect(lessonTrainers.assignDefault.mock.lastCall?.[3]).toHaveLength(3);
   });
 
   it('sets tenant and course server-side', async () => {

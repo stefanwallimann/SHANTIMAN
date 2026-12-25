@@ -8,7 +8,6 @@ import { Course } from '../courses/entities/course.entity.js';
 import { CourseTrainer } from '../courses/entities/course-trainer.entity.js';
 import { CourseEnrollment } from '../courses/entities/course-enrollment.entity.js';
 import { Lesson } from '../lessons/entities/lesson.entity.js';
-import { LessonTrainer } from '../lessons/entities/lesson-trainer.entity.js';
 import { CourseMessage } from './entities/course-message.entity.js';
 import { CreateCourseMessageDto } from './dto/create-course-message.dto.js';
 import { UpdateCourseMessageDto } from './dto/update-course-message.dto.js';
@@ -36,8 +35,7 @@ export class CourseMessagesService {
   }
 
   private async trainerAccess(
-    tenantId: string, courseId: string,
-    lessonId: string | null, userId: string,
+    tenantId: string, courseId: string, userId: string,
   ): Promise<boolean> {
     const access = await this.roles.resolve(tenantId, userId);
     if (!access.roles.includes('STAFF_MEMBER')) return false;
@@ -51,13 +49,7 @@ export class CourseMessagesService {
     const courseTrainer = await this.db.getRepository(CourseTrainer).findOne({
       where: { tenantId, courseId, userId },
     });
-    if (courseTrainer) return true;
-
-    if (!lessonId) return false;
-    const lessonTrainer = await this.db.getRepository(LessonTrainer).findOne({
-      where: { tenantId, courseId, lessonId, userId },
-    });
-    return !!lessonTrainer;
+    return !!courseTrainer;
   }
 
   private async owner(
@@ -73,7 +65,7 @@ export class CourseMessagesService {
     if (await this.owner(message.tenantId, userId)) return true;
 
     const trainer = await this.trainerAccess(
-      message.tenantId, message.courseId, message.lessonId, userId,
+      message.tenantId, message.courseId, userId,
     );
     if (trainer) {
       return message.status === 'PUBLISHED' ||
@@ -99,7 +91,7 @@ export class CourseMessagesService {
     if (await this.owner(message.tenantId, userId)) return true;
     if (message.authorUserId !== userId) return false;
     return this.trainerAccess(
-      message.tenantId, message.courseId, message.lessonId, userId,
+      message.tenantId, message.courseId, userId,
     );
   }
 
@@ -109,7 +101,7 @@ export class CourseMessagesService {
   ): Promise<CourseMessage> {
     await this.scope(tenantId, courseId, lessonId ?? undefined);
     if (!(await this.owner(tenantId, userId)) &&
-        !(await this.trainerAccess(tenantId, courseId, lessonId, userId))) {
+        !(await this.trainerAccess(tenantId, courseId, userId))) {
       throw new ForbiddenException('Message creation not permitted');
     }
     this.validate(dto.subject, dto.body);

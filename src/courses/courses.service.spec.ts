@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { Repository, DataSource, Not } from 'typeorm';
+import { Repository, DataSource, In, Not } from 'typeorm';
 
 import { CoursesService } from './courses.service.js';
 import { Course } from './entities/course.entity.js';
@@ -335,6 +335,47 @@ describe('CoursesService', () => {
 
     expect(listed.remarks).toBe(remarks);
     expect(single.remarks).toBe(remarks);
+  });
+
+  describe("managed courses", () => {
+    const own = { id: "c1", responsibleTrainerId: actorId };
+    const other = { id: "c2", responsibleTrainerId: "lead" };
+
+    it("limits a trainer to responsible and assigned courses", async () => {
+      resolver.resolve.mockResolvedValue({ roles: ["STAFF_MEMBER"], permissions: [] });
+      dataSource.query.mockResolvedValue([{ id: "c2" }]);
+      repository.find.mockResolvedValue([own, other]);
+
+      expect(await service.findManaged(tenantId, actorId)).toEqual([
+        { ...own, isResponsible: true }, { ...other, isResponsible: false },
+      ]);
+      expect(repository.find).toHaveBeenCalledWith(expect.objectContaining({
+        where: [
+          { tenantId, responsibleTrainerId: actorId },
+          { tenantId, id: In(["c2"]) },
+        ],
+      }));
+    });
+
+    it.each([
+      [["BUSINESS_OWNER"], []],
+      [["STAFF_MEMBER"], ["courses.manage_studio"]],
+    ])("shows all courses to %s with %s", async (roles, permissions) => {
+      resolver.resolve.mockResolvedValue({ roles, permissions });
+      repository.find.mockResolvedValue([other]);
+      await service.findManaged(tenantId, actorId);
+      expect(repository.find).toHaveBeenCalledWith(
+        expect.objectContaining({ where: { tenantId } }),
+      );
+    });
+
+    it("is empty for a MEMBER", async () => {
+      resolver.resolve.mockResolvedValue({
+        roles: ["MEMBER"], permissions: ["courses.manage_studio"],
+      });
+      expect(await service.findManaged(tenantId, actorId)).toEqual([]);
+      expect(repository.find).not.toHaveBeenCalled();
+    });
   });
 
   it("hides draft courses from members", async () => {
