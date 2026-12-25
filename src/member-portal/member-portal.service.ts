@@ -64,7 +64,6 @@ export class MemberPortalService {
     const tenant = await this.tenantsRepository.findOne({
       where: {
         id: tenantId,
-        isActive: true,
       },
     });
 

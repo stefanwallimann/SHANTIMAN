@@ -35,6 +35,17 @@ describe('CoursesService', () => {
     );
   });
 
+  it.each([
+    ['BUSINESS_OWNER', true],
+    ['STAFF_MEMBER', true],
+    ['MEMBER', false],
+    ['GUEST_MEMBER', false],
+  ])('%s may view draft lessons: %s', async (role, expected) => {
+    resolver.resolve.mockResolvedValue({ roles: [role], permissions: [] });
+
+    expect(await service.canViewDraftLessons(tenantId, actorId)).toBe(expected);
+  });
+
   it('allows BUSINESS_OWNER to create courses', async () => {
     resolver.resolve.mockResolvedValue({
       roles: ['BUSINESS_OWNER'],

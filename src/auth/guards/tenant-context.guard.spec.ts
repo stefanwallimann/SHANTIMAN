@@ -13,10 +13,10 @@ import {
   TenantContextGuard,
 } from './tenant-context.guard.js';
 
-function contextFor(user: unknown): ExecutionContext {
+function contextFor(user: unknown, method = 'GET'): ExecutionContext {
   return {
     switchToHttp: () => ({
-      getRequest: () => ({ user }),
+      getRequest: () => ({ user, method }),
     }),
   } as unknown as ExecutionContext;
 }
@@ -30,6 +30,17 @@ describe('TenantContextGuard', () => {
         contextFor({ tenantId: 'tenant-1' }),
       ),
     ).toBe(true);
+  });
+
+  it('allows reading but not writing in an inactive studio', () => {
+    const user = { tenantId: 'tenant-1', tenantActive: false };
+
+    expect(guard.canActivate(contextFor(user))).toBe(true);
+    for (const method of ['POST', 'PUT', 'PATCH', 'DELETE']) {
+      expect(() =>
+        guard.canActivate(contextFor(user, method)),
+      ).toThrow(ForbiddenException);
+    }
   });
 
   it('rejects a platform context', () => {

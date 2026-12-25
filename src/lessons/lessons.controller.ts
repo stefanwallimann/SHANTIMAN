@@ -42,8 +42,9 @@ export class LessonsController {
   findAll(
     @TenantId() tenantId: string,
     @Param('courseId') courseId: string,
+    @UserId() actorId: string,
   ) {
-    return this.service.findAll(tenantId, courseId);
+    return this.service.findAll(tenantId, courseId, actorId);
   }
 
   @Get(':lessonId')
@@ -51,8 +52,9 @@ export class LessonsController {
     @TenantId() tenantId: string,
     @Param('courseId') courseId: string,
     @Param('lessonId') lessonId: string,
+    @UserId() actorId: string,
   ) {
-    return this.service.findOne(tenantId, courseId, lessonId);
+    return this.service.findVisible(tenantId, courseId, lessonId, actorId);
   }
 
   @Patch(':lessonId')

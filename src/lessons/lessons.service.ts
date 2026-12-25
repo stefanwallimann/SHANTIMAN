@@ -1,7 +1,7 @@
 import { Injectable, NotFoundException, ForbiddenException } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository, DataSource, In } from 'typeorm';
+import { Repository, DataSource, In, Not } from 'typeorm';
 
 import { Lesson } from './entities/lesson.entity.js';
 import { CoursesService } from '../courses/courses.service.js';
@@ -53,13 +53,40 @@ export class LessonsService {
   async findAll(
     tenantId: string,
     courseId: string,
+    actorUserId: string,
   ): Promise<Lesson[]> {
     await this.coursesService.findOne(tenantId, courseId);
 
+    const canViewDrafts = await this.coursesService.canViewDraftLessons(
+      tenantId, actorUserId,
+    );
+
     return this.lessons.find({
-      where: { tenantId, courseId },
+      where: {
+        tenantId,
+        courseId,
+        ...(canViewDrafts ? {} : { status: Not("DRAFT") }),
+      },
       order: { startsAt: "ASC" },
     });
+  }
+
+  async findVisible(
+    tenantId: string,
+    courseId: string,
+    lessonId: string,
+    actorUserId: string,
+  ): Promise<Lesson> {
+    const lesson = await this.findOne(tenantId, courseId, lessonId);
+
+    if (
+      lesson.status === "DRAFT" &&
+      !(await this.coursesService.canViewDraftLessons(tenantId, actorUserId))
+    ) {
+      throw new NotFoundException("Lesson not found");
+    }
+
+    return lesson;
   }
 
   async findOne(

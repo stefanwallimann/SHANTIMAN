@@ -71,9 +71,9 @@ describe('JWT Tenant Access Security', () => {
     expect(tenants.findOne).toHaveBeenCalledWith({
       where: {
         id: 'tenant-1',
-        isActive: true,
       },
     });
+    expect(result.tenantActive).toBe(true);
   });
 
   it('rejects inactive user', async () => {
@@ -86,7 +86,26 @@ describe('JWT Tenant Access Security', () => {
     expect(tenants.findOne).not.toHaveBeenCalled();
   });
 
-  it('rejects inactive tenant', async () => {
+  it('allows downgraded owner of an inactive studio', async () => {
+    tenants.findOne.mockResolvedValue({ id: 'tenant-1', isActive: false });
+    resolver.resolve.mockResolvedValue({ roles: ['MEMBER'], permissions: [] });
+
+    const result = await strategy.validate(token);
+
+    expect(result.roles).toEqual(['MEMBER']);
+    expect(result.tenantActive).toBe(false);
+  });
+
+  it('rejects other users of an inactive studio', async () => {
+    tenants.findOne.mockResolvedValue({ id: 'tenant-1', isActive: false });
+    resolver.resolve.mockResolvedValue({ roles: [], permissions: [] });
+
+    await expect(
+      strategy.validate(token),
+    ).rejects.toBeInstanceOf(UnauthorizedException);
+  });
+
+  it('rejects missing tenant', async () => {
     tenants.findOne.mockResolvedValue(null);
 
     await expect(

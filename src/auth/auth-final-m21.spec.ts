@@ -16,7 +16,9 @@ describe('M2.1 Resolver Security', () => {
   beforeEach(() => {
     assignments = { find: vi.fn() };
     roles = { find: vi.fn() };
-    resolver = new TenantRoleResolverService(assignments, roles);
+    resolver = new TenantRoleResolverService(assignments, roles, {
+      findOne: vi.fn().mockResolvedValue({ id: 'tenant-1', isActive: true }),
+    } as any);
   });
 
   it('excludes SUPER_ADMIN', async () => {

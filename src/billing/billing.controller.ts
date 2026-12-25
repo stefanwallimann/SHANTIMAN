@@ -32,11 +32,16 @@ import {
   CreatePurchaseDto,
 } from './dto/create-purchase.dto.js';
 
+import {
+  TenantContextGuard,
+} from '../auth/guards/tenant-context.guard.js';
+
 @Controller(
   'billing',
 )
 @UseGuards(
   JwtAuthGuard,
+  TenantContextGuard,
 )
 export class BillingController {
 

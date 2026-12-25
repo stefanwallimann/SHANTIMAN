@@ -128,13 +128,12 @@ export class AuthService {
         await this.tenantsRepository.findOne({
           where: {
             id: tenantId,
-            isActive: true,
           },
         });
 
       if (!tenant) {
         throw new ForbiddenException(
-          'Tenant inactive or missing',
+          'Tenant missing',
         );
       }
 
@@ -146,7 +145,9 @@ export class AuthService {
 
       if (resolved.roles.length === 0) {
         throw new ForbiddenException(
-          'No tenant role assigned',
+          tenant.isActive
+            ? 'No tenant role assigned'
+            : 'Tenant inactive',
         );
       }
 

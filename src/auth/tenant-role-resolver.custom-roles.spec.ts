@@ -13,6 +13,7 @@ import {
 describe('M3-P1 Custom Studio Role Security', () => {
   let assignments: any;
   let roles: any;
+  let tenants: any;
   let resolver: TenantRoleResolverService;
 
   const tenantId = 'tenant-a';
@@ -46,11 +47,17 @@ describe('M3-P1 Custom Studio Role Security', () => {
 
     roles = {
       find: vi.fn(),
+      findOne: vi.fn(),
+    };
+
+    tenants = {
+      findOne: vi.fn().mockResolvedValue({ id: tenantId, isActive: true }),
     };
 
     resolver = new TenantRoleResolverService(
       assignments,
       roles,
+      tenants,
     );
   });
 
@@ -212,6 +219,52 @@ describe('M3-P1 Custom Studio Role Security', () => {
     expect(result.permissions).toEqual([
       'users.read',
     ]);
+  });
+
+  describe('inactive studio', () => {
+    const owner = {
+      id: 'owner-role',
+      name: 'BUSINESS_OWNER',
+      isSystemRole: true,
+      tenantId: null,
+      permissions: [{ name: 'courses.manage_studio' }],
+    };
+
+    beforeEach(() => {
+      tenants.findOne.mockResolvedValue({ id: tenantId, isActive: false });
+      roles.findOne.mockResolvedValue({
+        name: 'MEMBER',
+        permissions: [{ name: 'courses.read' }],
+      });
+    });
+
+    it('downgrades BUSINESS_OWNER to MEMBER', async () => {
+      assignments.find.mockResolvedValue([{ roleId: 'owner-role' }]);
+      roles.find.mockResolvedValue([owner]);
+
+      expect(await resolver.resolve(tenantId, userId)).toEqual({
+        roles: ['MEMBER'],
+        permissions: ['courses.read'],
+      });
+    });
+
+    it('gives other roles no access', async () => {
+      assignments.find.mockResolvedValue([{ roleId: 'staff-role' }]);
+      roles.find.mockResolvedValue([staff]);
+
+      expect(await resolver.resolve(tenantId, userId)).toEqual({
+        roles: [],
+        permissions: [],
+      });
+    });
+
+    it('gives no access to a missing studio', async () => {
+      tenants.findOne.mockResolvedValue(null);
+      assignments.find.mockResolvedValue([{ roleId: 'owner-role' }]);
+      roles.find.mockResolvedValue([owner]);
+
+      expect((await resolver.resolve(tenantId, userId)).roles).toEqual([]);
+    });
   });
 
   it('returns empty result without assignments', async () => {

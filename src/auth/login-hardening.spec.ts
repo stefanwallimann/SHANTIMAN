@@ -72,7 +72,7 @@ describe('Login Hardening Security', () => {
     expect(tenants.findOne).not.toHaveBeenCalled();
   });
 
-  it('rejects inactive tenant', async () => {
+  it('rejects missing tenant', async () => {
     tenants.findOne.mockResolvedValue(null);
 
     await expect(
@@ -94,7 +94,6 @@ describe('Login Hardening Security', () => {
     expect(tenants.findOne).toHaveBeenCalledWith({
       where: {
         id: 'tenant-1',
-        isActive: true,
       },
     });
 

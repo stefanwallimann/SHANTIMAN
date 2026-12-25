@@ -22,10 +22,10 @@ const fixtures = () => {
   return { service, jwtService, tenants, resolver, usersService, memberships };
 };
 
-describe('M2.1 BUSINESS_OWNER approval login block', () => {
+describe('BUSINESS_OWNER login without active studio', () => {
   beforeEach(() => vi.restoreAllMocks());
 
-  it('rejects an active owner whose studio is WAITING_FOR_APPROVAL', async () => {
+  it('logs in the owner of an inactive studio as MEMBER', async () => {
     const f = fixtures();
     // Use bcrypt actual hashing/compare, not the skipped legacy mock.
     const validHash = await bcrypt.hash('IsolatedTestPassword!123', 4);
@@ -33,14 +33,26 @@ describe('M2.1 BUSINESS_OWNER approval login block', () => {
       id: 'isolated-user', email: 'approval@example.invalid',
       passwordHash: validHash, isActive: true, roles: [],
     });
-    // findOne returns null because AuthService always queries isActive:true
+    f.tenants.findOne.mockResolvedValue({ id: 'isolated-tenant', isActive: false });
+    f.resolver.resolve.mockResolvedValue({ roles: ['MEMBER'], permissions: [] });
+    await f.service.login('approval@example.invalid', 'IsolatedTestPassword!123');
+    expect(f.jwtService.signAsync).toHaveBeenCalledWith(
+      expect.objectContaining({ tenantId: 'isolated-tenant', roles: ['MEMBER'] }),
+    );
+  });
+
+  it('rejects other users of an inactive studio', async () => {
+    const f = fixtures();
+    const validHash = await bcrypt.hash('IsolatedTestPassword!123', 4);
+    f.usersService.findByEmail.mockResolvedValue({
+      id: 'isolated-user', email: 'approval@example.invalid',
+      passwordHash: validHash, isActive: true, roles: [],
+    });
+    f.tenants.findOne.mockResolvedValue({ id: 'isolated-tenant', isActive: false });
+    f.resolver.resolve.mockResolvedValue({ roles: [], permissions: [] });
     await expect(f.service.login('approval@example.invalid', 'IsolatedTestPassword!123'))
       .rejects.toBeInstanceOf(ForbiddenException);
-    expect(f.tenants.findOne).toHaveBeenCalledWith({
-      where: { id: 'isolated-tenant', isActive: true },
-    });
     expect(f.jwtService.signAsync).not.toHaveBeenCalled();
-    expect(f.resolver.resolve).not.toHaveBeenCalled();
   });
 
   it('does not issue a JWT when tenant membership is missing', async () => {

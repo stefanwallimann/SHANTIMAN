@@ -8,6 +8,7 @@ import {
 
 import {
   In,
+  IsNull,
   Repository,
 } from 'typeorm';
 
@@ -19,6 +20,10 @@ import {
   Role,
 } from '../roles/entities/role.entity.js';
 
+import {
+  Tenant,
+} from '../tenants/entities/tenant.entity.js';
+
 @Injectable()
 export class TenantRoleResolverService {
   constructor(
@@ -29,6 +34,10 @@ export class TenantRoleResolverService {
     @InjectRepository(Role)
     private readonly roles:
       Repository<Role>,
+
+    @InjectRepository(Tenant)
+    private readonly tenants:
+      Repository<Tenant>,
   ) {}
 
   async resolve(
@@ -135,11 +144,57 @@ export class TenantRoleResolverService {
       ),
     ];
 
+    const roleNames = tenantRoles.map(
+      role => role.name,
+    );
+
+    const tenant = await this.tenants.findOne({
+      where: { id: tenantId },
+    });
+
+    if (tenant?.isActive !== true) {
+      return this.resolveForInactiveTenant(
+        tenant,
+        roleNames,
+      );
+    }
+
     return {
-      roles: tenantRoles.map(
-        role => role.name,
-      ),
+      roles: roleNames,
       permissions,
+    };
+  }
+
+  /**
+   * Without an active studio a BUSINESS_OWNER is a plain MEMBER.
+   * All other roles have no access.
+   */
+  private async resolveForInactiveTenant(
+    tenant: Tenant | null,
+    roleNames: string[],
+  ) {
+    if (
+      !tenant ||
+      !roleNames.includes('BUSINESS_OWNER')
+    ) {
+      return { roles: [], permissions: [] };
+    }
+
+    const memberRole = await this.roles.findOne({
+      where: {
+        name: 'MEMBER',
+        isSystemRole: true,
+        tenantId: IsNull(),
+      },
+      relations: { permissions: true },
+    });
+
+    return {
+      roles: ['MEMBER'],
+      permissions:
+        memberRole?.permissions?.map(
+          permission => permission.name,
+        ) ?? [],
     };
   }
 }

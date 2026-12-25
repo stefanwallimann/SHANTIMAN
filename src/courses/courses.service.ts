@@ -91,6 +91,15 @@ export class CoursesService {
     return course;
   }
 
+  async canViewDraftLessons(
+    tenantId: string,
+    actorUserId: string,
+  ): Promise<boolean> {
+    const { roles } = await this.roleResolver.resolve(tenantId, actorUserId);
+
+    return roles.includes("BUSINESS_OWNER") || roles.includes("STAFF_MEMBER");
+  }
+
   async assertCanManageCourse(
     tenantId: string,
     courseId: string,

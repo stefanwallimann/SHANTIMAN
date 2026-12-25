@@ -21,6 +21,16 @@ export class TenantContextGuard implements CanActivate {
       );
     }
 
+    // An inactive studio is readable, but not writable.
+    if (
+      request.user.tenantActive === false &&
+      !['GET', 'HEAD'].includes(request.method)
+    ) {
+      throw new ForbiddenException(
+        'Studio inactive',
+      );
+    }
+
     return true;
   }
 }

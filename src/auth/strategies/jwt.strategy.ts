@@ -121,13 +121,12 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
     const tenant = await this.tenants.findOne({
       where: {
         id: payload.tenantId,
-        isActive: true,
       },
     });
 
     if (!tenant) {
       throw new UnauthorizedException(
-        'Tenant inactive or missing',
+        'Tenant missing',
       );
     }
 
@@ -151,7 +150,9 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
 
     if (resolved.roles.length === 0) {
       throw new UnauthorizedException(
-        'Tenant role missing',
+        tenant.isActive
+          ? 'Tenant role missing'
+          : 'Tenant inactive',
       );
     }
 
@@ -159,6 +160,7 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
       userId: user.id,
       email: user.email,
       tenantId: tenant.id,
+      tenantActive: tenant.isActive,
       roles: resolved.roles,
       permissions: resolved.permissions,
     };
