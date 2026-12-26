@@ -184,9 +184,7 @@ describe.skipIf(!database)('tenant isolation', () => {
   describe('without a studio in the session', () => {
     it.each(NAMED_ROUTES)('%s rejects everyone', async (_, item) => {
       const before = await snapshot(db);
-      const people = [PEOPLE.nobody, id('A', item.actor)];
-      if (!item.platform) people.push(PEOPLE.admin);
-      for (const sub of people) {
+      for (const sub of [PEOPLE.admin, PEOPLE.nobody, id('A', item.actor)]) {
         const { status, text } =
           await callStudioRoute(item, { sub, tenantId: null });
         expect(findLeaks(text, 'A')).toEqual([]);

@@ -45,14 +45,11 @@ describe(
         ]);
 
         const users =
-          await service.findAll(null);
+          await service.findAll('tenant-1');
 
         expect(
           users[0].passwordHash,
         ).toBeUndefined();
-        expect(
-          repository.find.mock.calls[0][0].where,
-        ).toEqual({});
       },
     );
 

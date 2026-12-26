@@ -41,7 +41,7 @@ describe('UsersController', () => {
   });
 
   it('lists users for the tenant of the session', async () => {
-    await controller.findAll({ user: { tenantId: 'tenant-1' } });
+    await controller.findAll('tenant-1');
     expect(usersService.findAll).toHaveBeenCalledWith('tenant-1');
   });
 

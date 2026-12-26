@@ -18,10 +18,10 @@ export class UsersService {
     private readonly usersRepository: Repository<User>,
   ) {}
 
-  /** Studio sessions only see members of their studio; null is a platform session. */
-  async findAll(tenantId: string | null) {
+  /** Active members of the studio only. */
+  async findAll(tenantId: string) {
     const users = await this.usersRepository.find({
-      where: tenantId === null ? {} : {
+      where: {
         id: Raw(
           (column) => `${column} IN (SELECT user_id FROM tenant_users WHERE tenant_id = :tenantId AND status = 'ACTIVE')`,
           { tenantId },

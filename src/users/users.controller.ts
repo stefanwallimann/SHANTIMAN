@@ -14,11 +14,17 @@ import { UsersService } from './users.service.js';
 import { JwtAuthGuard }
   from '../auth/guards/jwt-auth.guard.js';
 
+import { TenantContextGuard }
+  from '../auth/guards/tenant-context.guard.js';
+
 import { PermissionsGuard }
   from '../auth/guards/permissions.guard.js';
 
 import { Permissions }
   from '../auth/decorators/permissions.decorator.js';
+
+import { TenantId }
+  from '../auth/decorators/tenant-id.decorator.js';
 
 @Controller('users')
 export class UsersController {
@@ -28,12 +34,13 @@ export class UsersController {
 
   @UseGuards(
     JwtAuthGuard,
+    TenantContextGuard,
     PermissionsGuard,
   )
   @Permissions('users.read')
   @Get()
-  async findAll(@Req() req: { user: { tenantId: string | null } }) {
-    return this.usersService.findAll(req.user.tenantId);
+  async findAll(@TenantId() tenantId: string) {
+    return this.usersService.findAll(tenantId);
   }
 
 

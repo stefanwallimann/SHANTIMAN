@@ -12,8 +12,6 @@ export interface StudioRoute {
   emptyForForeign?: boolean;
   /** Does not work with own ids either, and answers with this status. */
   broken?: { status: number; reason: string };
-  /** Also open to a SUPER_ADMIN, who then sees all studios. */
-  platform?: boolean;
   /** SQL that prepares the seeded data of both studios. */
   prepare?: string;
 }
@@ -104,7 +102,7 @@ export const STUDIO_ROUTES: StudioRoute[] = [
   owner('DELETE /studio-staff/:userId', { userId: 'staff' }),
   owner('GET /studio-members'),
   owner('DELETE /studio-members/:userId', { userId: 'member' }),
-  owner('GET /users', {}, undefined, { platform: true }),
+  owner('GET /users'),
 
   owner('POST /courses/:courseId/lessons', course, () => ({ startsAt })),
   owner('GET /courses/:courseId/lessons', course),
