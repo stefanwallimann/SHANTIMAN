@@ -181,7 +181,7 @@ export class TenantRoleResolverService {
 
   /**
    * Without an active studio BUSINESS_OWNER and MEMBER are plain MEMBERs.
-   * All other roles have no access.
+   * All other roles have no access, and a rejected studio has none at all.
    */
   private async resolveForInactiveTenant(
     tenant: Tenant | null,
@@ -189,6 +189,7 @@ export class TenantRoleResolverService {
   ) {
     if (
       !tenant ||
+      tenant.onboardingStatus === 'REJECTED' ||
       !roleNames.some(
         name => name === 'BUSINESS_OWNER' || name === 'MEMBER',
       )

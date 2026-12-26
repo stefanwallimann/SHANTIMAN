@@ -359,6 +359,147 @@ describe.skipIf(!database)('tenant isolation', () => {
     });
   });
 
+  describe('registration of studios', () => {
+    const admin = { sub: PEOPLE.admin, tenantId: null };
+    const nobody = { sub: PEOPLE.nobody, tenantId: null };
+    const details = {
+      name: ' Neu ', street: 'Weg 1', zipCode: '6460', city: 'Altdorf',
+      country: 'Schweiz', phone: '041 000 00 00', email: 'Neu@example.invalid',
+    };
+    const register = (session = nobody, body: object = details) =>
+      call('POST /studio-registration', session, {}, body);
+    const allow = async (studioRegistrationEnabled = true) => {
+      const { status, text } = await call(
+        'PATCH /platform-settings', admin, {}, { studioRegistrationEnabled },
+      );
+      expect(status, text).toBe(200);
+      expect(JSON.parse(text)).toEqual({ studioRegistrationEnabled });
+    };
+    const state = async (session = nobody) => JSON.parse(
+      (await call('GET /studio-registration', session)).text,
+    ) as object;
+    const registered = async () => {
+      const { status, text } = await register();
+      expect(status, text).toBe(201);
+      return (JSON.parse(text) as { tenantId: string }).tenantId;
+    };
+    const decide = (tenantId: string, approved: boolean) => call(
+      'PATCH /tenants/:id/approval', admin, { id: tenantId }, { approved },
+    );
+    const profile = (tenantId: string) =>
+      call('GET /auth/profile', { sub: PEOPLE.nobody, tenantId });
+
+    it('is off until a SUPER_ADMIN turns it on', async () => {
+      expect(await state()).toEqual({ enabled: false, waitingStudio: null });
+      const before = await snapshot(db);
+      expect((await register()).status).toBe(403);
+      expect(await snapshot(db)).toEqual(before);
+      await allow();
+      await allow(false);
+      expect((await register()).status).toBe(403);
+    });
+
+    it('waits for the approval, then belongs to its owner', async () => {
+      await allow();
+      const before = await snapshot(db);
+      const tenantId = await registered();
+      const after = await snapshot(db);
+      for (const studio of ['A', 'B'] as const) {
+        expect(rowsOf(studio, after)).toEqual(rowsOf(studio, before));
+      }
+      expect(await state()).toEqual({ enabled: true, waitingStudio: 'Neu' });
+      expect(await db.query(
+        `SELECT name, email, website, is_active, onboarding_status
+         FROM tenants WHERE id = $1`, [tenantId],
+      )).toEqual([{
+        name: 'Neu', email: 'neu@example.invalid', website: null,
+        is_active: false, onboarding_status: 'WAITING_FOR_APPROVAL',
+      }]);
+      expect(JSON.parse((await call('GET /auth/studios', nobody)).text))
+        .toEqual([expect.objectContaining({
+          tenantId, isActive: false, waitingForApproval: true,
+        })]);
+      expect((await call('GET /studios', inStudio(id('A', 'member')))).text)
+        .not.toContain(tenantId);
+      expect(JSON.parse((await profile(tenantId)).text))
+        .toMatchObject({ roles: ['MEMBER'] });
+
+      expect((await decide(tenantId, true)).status).toBe(200);
+      expect(JSON.parse((await profile(tenantId)).text))
+        .toMatchObject({ roles: ['BUSINESS_OWNER'] });
+      expect((await call(
+        'GET /studio-members', { sub: PEOPLE.nobody, tenantId },
+      )).status).toBe(200);
+      expect((await call('GET /notifications/mine', nobody)).text)
+        .toContain('STUDIO_APPROVED');
+      expect(await state()).toEqual({ enabled: true, waitingStudio: null });
+      // An approved studio is deactivated, not rejected.
+      expect((await decide(tenantId, false)).status).toBe(409);
+      expect((await decide(tenantId, true)).status).toBe(409);
+    });
+
+    it('accepts one waiting studio per account', async () => {
+      await allow();
+      const results = await Promise.all([register(), register(), register()]);
+      expect(results.map(({ status }) => status).sort((a, b) => a - b))
+        .toEqual([201, 409, 409]);
+    });
+
+    it('closes a rejected studio, which can still be approved', async () => {
+      await allow();
+      const tenantId = await registered();
+      expect((await decide(tenantId, false)).status).toBe(200);
+      expect((await profile(tenantId)).status).toBe(401);
+      expect((await call('GET /auth/studios', nobody)).text).toBe('[]');
+      expect((await call('GET /notifications/mine', nobody)).text)
+        .toContain('STUDIO_REJECTED');
+      expect((await decide(tenantId, false)).status).toBe(409);
+      await registered();
+      expect((await decide(tenantId, true)).status).toBe(200);
+      expect((await profile(tenantId)).status).toBe(200);
+    });
+
+    it('rejects incomplete data and fields of the approval', async () => {
+      await allow();
+      const before = await snapshot(db);
+      for (const change of [
+        { name: ' ' }, { street: '' }, { zipCode: 'x'.repeat(21) },
+        { city: undefined }, { country: 'C' }, { phone: 'keine' },
+        { email: 'keine' }, { website: 'keine' },
+        { isActive: true }, { onboardingStatus: 'APPROVED' },
+      ]) {
+        const { status, text } =
+          await register(nobody, { ...details, ...change });
+        expect(status, text).toBe(400);
+      }
+      expect(await snapshot(db)).toEqual(before);
+    });
+
+    it('keeps the platform and the studios apart', async () => {
+      await allow();
+      const before = await snapshot(db);
+      for (const route of [
+        'GET /studio-registration', 'POST /studio-registration',
+      ]) {
+        const { status } = await call(
+          route, admin, {}, route.startsWith('POST') ? details : undefined,
+        );
+        expect(status).toBe(403);
+      }
+      for (const [route, body] of [
+        ['GET /platform-settings', undefined],
+        ['PATCH /platform-settings', { studioRegistrationEnabled: false }],
+        ['PATCH /tenants/:id/approval', { approved: true }],
+      ] as const) {
+        const { status } =
+          await call(route, nobody, { id: id('A', 'tenant') }, body);
+        expect(status).toBe(403);
+      }
+      expect((await decide(PEOPLE.nobody, true)).status).toBe(404);
+      expect(await snapshot(db)).toEqual(before);
+    });
+  });
+
   describe('without self-service', () => {
     const admin = { sub: PEOPLE.admin, tenantId: null };
     const account = { sub: id('A', 'member'), tenantId: null };

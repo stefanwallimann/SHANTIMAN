@@ -69,6 +69,7 @@ import { NotificationsModule } from './notifications/notifications.module.js';
 import { MemberPortalModule } from './member-portal/member-portal.module.js';
 
 import { RegistrationModule } from './registration/registration.module.js';
+import { StudioRegistrationModule } from './studio-registration/studio-registration.module.js';
 
 import { EmailVerificationsModule } from './email-verifications/email-verifications.module.js';
 
@@ -169,6 +170,7 @@ import { DatabaseLogger } from './common/safe-logging.js';
     NotificationsModule,
     RemindersModule,
     RegistrationModule,
+    StudioRegistrationModule,
     EmailVerificationsModule,
     PasswordResetsModule,
     AuditModule,

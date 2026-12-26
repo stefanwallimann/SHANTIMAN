@@ -26,7 +26,7 @@ interface Content {
   message: string;
 }
 
-async function notify(
+export async function notify(
   manager: EntityManager,
   course: Origin,
   userIds: Array<string | null>,

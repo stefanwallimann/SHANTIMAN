@@ -249,6 +249,17 @@ describe('M3-P1 Custom Studio Role Security', () => {
       });
     });
 
+    it('gives no access to a rejected studio', async () => {
+      tenants.findOne.mockResolvedValue({
+        id: tenantId, isActive: false, onboardingStatus: 'REJECTED',
+      });
+      assignments.find.mockResolvedValue([{ roleId: 'owner-role' }]);
+      roles.find.mockResolvedValue([owner]);
+
+      expect(await resolver.resolve(tenantId, userId))
+        .toEqual({ roles: [], permissions: [] });
+    });
+
     it('keeps MEMBER access', async () => {
       assignments.find.mockResolvedValue([{ roleId: 'member-role' }]);
       roles.find.mockResolvedValue([

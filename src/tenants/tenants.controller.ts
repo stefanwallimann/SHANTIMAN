@@ -18,6 +18,8 @@ import { CreateTenantDto } from './dto/create-tenant.dto.js';
 import { CreateTenantInvitationDto } from './dto/create-tenant-invitation.dto.js';
 import { TenantInvitationService } from './tenant-invitation.service.js';
 import { UpdateTenantStatusDto } from './dto/update-tenant-status.dto.js';
+import { DecideTenantApprovalDto } from './dto/decide-tenant-approval.dto.js';
+import { UserId } from '../auth/decorators/user-id.decorator.js';
 import { UpdateTenantSelfServiceDto } from './dto/update-tenant-self-service.dto.js';
 
 import { JwtAuthGuard }
@@ -122,6 +124,22 @@ export class TenantsController {
     @Body() dto: UpdateTenantSelfServiceDto,
   ) {
     return this.tenantsService.updateSelfService(id, dto.enabled);
+  }
+
+  @UseGuards(
+    JwtAuthGuard,
+    RolesGuard,
+    PermissionsGuard,
+  )
+  @Roles('SUPER_ADMIN')
+  @Permissions('settings.manage')
+  @Patch(':id/approval')
+  async decideApproval(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: DecideTenantApprovalDto,
+    @UserId() userId: string,
+  ) {
+    return this.tenantsService.decideApproval(id, dto.approved, userId);
   }
 
   // MVP-F1: Own studio only. The tenant id comes from the verified JWT.

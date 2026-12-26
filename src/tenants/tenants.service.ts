@@ -31,6 +31,7 @@ import { TenantUserRole }
 
 
 import { UpdateTenantDto } from './dto/update-tenant.dto.js';
+import { notifyStudioDecision } from '../notifications/studio-notifications.js';
 
 @Injectable()
 export class TenantsService {
@@ -311,6 +312,28 @@ export class TenantsService {
     tenant.isActive = isActive;
 
     return this.tenantsRepository.save(tenant);
+  }
+
+  /** Decides about a registered studio. Approving it also activates it. */
+  async decideApproval(id: string, approved: boolean, actorId: string) {
+    return this.dataSource.transaction(async manager => {
+      const tenant = await manager.findOne(Tenant, {
+        where: { id }, lock: { mode: 'pessimistic_write' },
+      });
+      if (!tenant) throw new NotFoundException('Tenant not found');
+
+      // A rejection can be corrected, an approval only be deactivated.
+      const decidable = approved
+        ? ['WAITING_FOR_APPROVAL', 'REJECTED'] : ['WAITING_FOR_APPROVAL'];
+      if (!decidable.includes(tenant.onboardingStatus)) {
+        throw new ConflictException('Not possible in the current status');
+      }
+      tenant.onboardingStatus = approved ? 'APPROVED' : 'REJECTED';
+      tenant.isActive = approved;
+      await manager.save(tenant);
+      await notifyStudioDecision(manager, tenant, approved, actorId);
+      return { onboardingStatus: tenant.onboardingStatus, isActive: approved };
+    });
   }
 
   async updateSelfService(id: string, enabled: boolean) {

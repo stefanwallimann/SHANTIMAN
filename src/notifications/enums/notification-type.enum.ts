@@ -40,4 +40,10 @@ export enum NotificationType {
 
   MEMBERSHIP_ENDED =
     'MEMBERSHIP_ENDED',
+
+  STUDIO_APPROVED =
+    'STUDIO_APPROVED',
+
+  STUDIO_REJECTED =
+    'STUDIO_REJECTED',
 }

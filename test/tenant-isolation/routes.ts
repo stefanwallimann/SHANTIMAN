@@ -235,12 +235,15 @@ export const PLATFORM_ROUTES = [
   'GET /tenants',
   'PATCH /tenants/:id/status',
   'PATCH /tenants/:id/self-service',
+  'PATCH /tenants/:id/approval',
   'PATCH /tenants/:id',
   'GET /tenants/:id',
   'GET /tenants/:id/settings',
   'GET /tenants/:id/locations',
   'POST /reminders/run-expiring',
   'POST /reminders/run-low-credits',
+  'GET /platform-settings',
+  'PATCH /platform-settings',
 ];
 
 /** Routes across studios that have their own tests in the spec. */
@@ -264,6 +267,8 @@ export const CROSS_STUDIO_ROUTES = [
   'GET /users/me',
   'PATCH /users/me',
   'GET /auth/profile',
+  'GET /studio-registration',
+  'POST /studio-registration',
 ];
 
 /** Public routes without studio data in the request or the response. */

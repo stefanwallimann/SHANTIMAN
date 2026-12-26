@@ -25,6 +25,7 @@ export interface StudioAccess {
   name: string;
   city: string | null;
   isActive: boolean;
+  waitingForApproval: boolean;
   roles: string[];
   permissions: string[];
 }
@@ -159,6 +160,8 @@ export class AuthService {
         name: tenant.name,
         city: tenant.city ?? null,
         isActive: tenant.isActive,
+        waitingForApproval:
+          tenant.onboardingStatus === 'WAITING_FOR_APPROVAL',
         roles,
         permissions,
       });
