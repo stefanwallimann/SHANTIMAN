@@ -184,6 +184,14 @@ async function seedStudio(
     phone: text, street: text, zip_code: '6460', city: text, remarks: text,
     ahv_number: '7569217076985', health_insurer: text, insurance_number: text,
   });
+  await add('user_details', {
+    user_id: own('member'), phone: text, street: text, zip_code: '6460',
+    city: text, ahv_number: '7569217076985', health_insurer: text,
+    insurance_number: text,
+  });
+  await add('studio_persons', {
+    user_id: own('member'), tenant_id, remarks: `${text} remarks`,
+  });
   for (const key of ['role', 'freeRole'] as const) {
     await add('roles', {
       id: own(key), tenant_id, name: `${text} ${key}`, is_system_role: false,

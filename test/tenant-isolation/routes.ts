@@ -113,6 +113,8 @@ export const STUDIO_ROUTES: StudioRoute[] = [
   owner('POST /studio-members/persons', {}, () => person),
   owner('GET /studio-members/persons/:userId', { userId: 'managed' }),
   owner('PUT /studio-members/persons/:userId', { userId: 'managed' }, () => person),
+  owner('PUT /studio-members/:userId/remarks', { userId: 'member' },
+    () => ({ remarks: 'New' })),
   owner('GET /users'),
 
   owner('POST /courses/:courseId/lessons', course, () => ({ startsAt })),

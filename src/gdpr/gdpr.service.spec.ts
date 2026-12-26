@@ -21,7 +21,10 @@ describe('GdprService after legacy course detachment', () => {
     const membershipsRepository = { find: vi.fn().mockResolvedValue(memberships) };
     const notificationsRepository = { find: vi.fn().mockResolvedValue(notifications) };
     const auditLogsRepository = { find: vi.fn().mockResolvedValue(auditLogs) };
-    const usersService = { softDelete: vi.fn().mockResolvedValue(null) };
+    const usersService = {
+      softDelete: vi.fn().mockResolvedValue(null),
+      findDetails: vi.fn().mockResolvedValue({ userId, city: 'Altdorf' }),
+    };
     const auditService = { log: vi.fn().mockResolvedValue(null) };
     const module = await Test.createTestingModule({
       providers: [
@@ -44,6 +47,7 @@ describe('GdprService after legacy course detachment', () => {
     const f = await fixture();
     const result = await f.service.exportUserData(userId);
     expect(result.profile).toEqual({ id: userId, email: 'test@example.invalid' });
+    expect(result.details).toEqual({ userId, city: 'Altdorf' });
     expect(result.memberships).toEqual(memberships);
     expect(result.notifications).toEqual(notifications);
     expect(result.auditLogs).toEqual(auditLogs);

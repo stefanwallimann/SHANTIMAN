@@ -306,46 +306,102 @@ describe.skipIf(!database)('tenant isolation', () => {
       }
     });
 
-    it('completes a member with a login, separately in each studio', async () => {
+    it('shows the details of a member with a login, but not to change', async () => {
       const userId = PEOPLE.bothMember;
-      const route = 'studio-members/persons/:userId';
+      const person = 'studio-members/persons/:userId';
       const show = async (studio: Studio) => JSON.parse((await call(
-        `GET /${route}`, inStudio(id(studio, 'owner'), studio), { userId },
+        `GET /${person}`, inStudio(id(studio, 'owner'), studio), { userId },
       )).text) as Record<string, unknown>;
+      const listed = async () => (JSON.parse(
+        (await call('GET /studio-members', owner)).text,
+      ) as Array<{ userId: string }>).find(member => member.userId === userId);
+      const me = inStudio(userId);
       const [account] = await db.query(
         'SELECT * FROM users WHERE id = $1', [userId],
       );
       const empty = {
         hasLogin: true, firstName: account.firstName, email: account.email,
-        phone: null, street: null, zipCode: null, city: null,
+        phone: null, street: null, zipCode: null, city: null, remarks: null,
       };
       expect(await show('A')).toMatchObject(empty);
+      expect(await listed()).toMatchObject({ hasDetails: false });
 
-      const values = {
-        firstName: 'Fremd', lastName: 'Fremd', email: 'fremd@example.invalid',
-        phone: '041 000 00 00', street: 'Weg 1', zipCode: '6460',
-        city: 'Altdorf',
+      // The profile needs every required field.
+      const profile = {
+        firstName: 'Kim', lastName: 'Muster', phone: '041 000 00 00',
+        street: 'Weg 1', zipCode: '6460', city: 'Altdorf',
+        healthInsurer: 'Kasse', ahvNumber: '756.9217.0769.85',
       };
-      const save = (body: object) => call(`PUT /${route}`, owner, { userId }, body);
-      expect((await save({ ...values, street: '' })).status).toBe(400);
+      for (const key of ['firstName', 'phone', 'street', 'zipCode', 'city']) {
+        const { status } =
+          await call('PATCH /users/me', me, {}, { ...profile, [key]: '' });
+        expect(status, key).toBe(400);
+      }
       expect(await show('A')).toMatchObject(empty);
-      expect((await save(values)).status).toBe(204);
-      expect((await save({ ...values, city: 'Zug' })).status).toBe(204);
-      expect(await show('A')).toMatchObject({
-        ...empty, phone: '041 000 00 00', street: 'Weg 1', zipCode: '6460',
-        city: 'Zug',
+      const saved = await call('PATCH /users/me', me, {}, profile);
+      expect(saved.status, saved.text).toBe(200);
+      const stored = { ...profile, ahvNumber: '7569217076985' };
+      expect(JSON.parse((await call('GET /users/me', me)).text))
+        .toMatchObject({ ...stored, email: account.email });
+      expect(await show('A')).toMatchObject(stored);
+      expect(await show('B')).toMatchObject(stored);
+      expect(await listed()).toMatchObject({ hasDetails: true });
+
+      // An owner changes only the remarks, and only those of the own studio.
+      const changed = await call(`PUT /${person}`, owner, { userId },
+        { ...profile, email: 'fremd@example.invalid', city: 'Zug' });
+      expect(changed.status).toBe(403);
+      for (const remarks of ['Erste Notiz', 'Notiz']) {
+        const noted = await call('PUT /studio-members/:userId/remarks', owner,
+          { userId }, { remarks });
+        expect(noted.status, noted.text).toBe(204);
+      }
+      expect(await show('A')).toMatchObject({ ...stored, remarks: 'Notiz' });
+      expect(await show('B')).toMatchObject({ ...stored, remarks: null });
+      expect((await call('GET /users/me', me)).text).not.toContain('Notiz');
+
+      // Without an active membership the studio sees nothing anymore.
+      await call('DELETE /studio-members/:userId', owner, { userId });
+      expect((await call(`GET /${person}`, owner, { userId })).status).toBe(404);
+      expect(await show('B')).toMatchObject(stored);
+    });
+
+    it('changes only the remarks of a person without login', async () => {
+      const noted = await call('PUT /studio-members/:userId/remarks', owner,
+        managed, { remarks: 'Notiz' });
+      expect(noted.status, noted.text).toBe(204);
+      expect(JSON.parse((await call('GET /studio-members/persons/:userId',
+        owner, managed)).text)).toMatchObject({
+        remarks: 'Notiz', city: secret('A'), hasLogin: false,
       });
-      expect(await show('B')).toMatchObject(empty);
-      // Name and email belong to the account.
-      expect(await db.query('SELECT * FROM users WHERE id = $1', [userId]))
-        .toEqual([account]);
-      const list = JSON.parse((await call('GET /studio-members', owner)).text);
-      expect(list).toContainEqual(
-        expect.objectContaining({ userId, hasDetails: true }),
-      );
-      expect(list).toContainEqual(expect.objectContaining({
-        userId: id('A', 'member'), hasDetails: false,
-      }));
+    });
+
+    it('registers an account together with its details', async () => {
+      const email = 'registered@example.invalid';
+      const body = {
+        email, password: 'twelve-chars-long', firstName: 'Kim',
+        lastName: 'Muster', phone: '041 000 00 00', street: 'Weg 1',
+        zipCode: '6460', city: 'Altdorf',
+      };
+      const incomplete = await call('POST /registration', owner, {},
+        { ...body, city: ' ' });
+      expect(incomplete.status).toBe(400);
+      const { status, text } =
+        await call('POST /registration', owner, {}, body);
+      expect(status, text).toBe(201);
+      expect(await db.query(
+        `SELECT d.city FROM user_details d
+         INNER JOIN users u ON u.id = d.user_id WHERE u.email = $1`, [email],
+      )).toEqual([{ city: 'Altdorf' }]);
+    });
+
+    it('deletes the details together with the account', async () => {
+      const userId = id('A', 'member');
+      const { status, text } = await call('DELETE /me/account', inStudio(userId));
+      expect(status, text).toBe(200);
+      expect(await db.query(
+        'SELECT 1 FROM user_details WHERE user_id = $1', [userId],
+      )).toEqual([]);
     });
 
     it('has no email or password in users', async () => {
@@ -838,7 +894,10 @@ describe.skipIf(!database)('tenant isolation', () => {
 
     it.each([
       ['PATCH /notifications/mine/read', undefined],
-      ['PATCH /users/me', { firstName: 'New' }],
+      ['PATCH /users/me', {
+        firstName: 'New', lastName: 'Name', phone: '041 000 00 00',
+        street: 'Weg 1', zipCode: '6460', city: 'Altdorf',
+      }],
       ['DELETE /me/account', undefined],
     ] as const)('%s changes only own data', async (route, body) => {
       const before = await snapshot(db);

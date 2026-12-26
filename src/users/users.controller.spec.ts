@@ -14,7 +14,7 @@ describe('UsersController', () => {
 
   beforeEach(async () => {
     usersService = {
-      findById: vi.fn(),
+      findProfile: vi.fn(),
       findAll: vi.fn(),
     };
 
@@ -49,7 +49,7 @@ describe('UsersController', () => {
     'should return current user',
     async () => {
 
-      usersService.findById
+      usersService.findProfile
         .mockResolvedValue({
           id: 'user-1',
           email: 'user@test.ch',
@@ -63,7 +63,7 @@ describe('UsersController', () => {
         });
 
       expect(
-        usersService.findById,
+        usersService.findProfile,
       ).toHaveBeenCalledWith(
         'user-1',
       );

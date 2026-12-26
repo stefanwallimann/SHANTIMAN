@@ -1,10 +1,12 @@
-import { Injectable, NotFoundException, BadRequestException } from '@nestjs/common';
+import { Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 
 import * as bcrypt from 'bcrypt';
 import { IsNull, Raw, Repository } from 'typeorm';
 
 import { User } from './entities/user.entity.js';
+import { UserDetails } from './entities/user-details.entity.js';
+import { ContactDetailsDto, contactDetails } from './dto/contact-details.dto.js';
 import { CreateUserDto } from './dto/create-user.dto.js';
 import { UpdateProfileDto } from './dto/update-profile.dto.js';
 
@@ -40,7 +42,8 @@ export class UsersService {
     );
   }
 
-  async create(createUserDto: CreateUserDto) {
+  /** Creates the account together with its details. */
+  async create(createUserDto: CreateUserDto & ContactDetailsDto) {
     const passwordHash = await bcrypt.hash(
       createUserDto.password,
       12,
@@ -57,9 +60,13 @@ export class UsersService {
     });
 
     const savedUser =
-      await this.usersRepository.save(
-        user,
-      );
+      await this.usersRepository.manager.transaction(async manager => {
+        const saved = await manager.save(User, user);
+        await manager.insert(UserDetails, {
+          userId: saved.id, ...this.details(createUserDto),
+        });
+        return saved;
+      });
 
     const {
       passwordHash: _passwordHash,
@@ -94,16 +101,35 @@ export class UsersService {
     return result;
   }
 
+  /** The user with the details; null as long as the user has not given them. */
+  async findProfile(userId: string) {
+    const user = await this.findById(userId);
+    return user && { ...user, ...contactDetails(await this.findDetails(userId)) };
+  }
+
+  findDetails(userId: string) {
+    return this.usersRepository.manager.findOneBy(UserDetails, { userId });
+  }
+
   async updateMyProfile(userId: string, dto: UpdateProfileDto) {
-    const user = await this.usersRepository.findOne({ where: { id: userId, isActive: true } });
-    if (!user) throw new NotFoundException('User not found');
-    if (dto.firstName !== undefined) user.firstName = dto.firstName.trim();
-    if (dto.lastName !== undefined) user.lastName = dto.lastName.trim();
-    if (dto.language !== undefined) user.language = dto.language;
-    if (!user.firstName || !user.lastName) throw new BadRequestException('Name required');
-    const saved = await this.usersRepository.save(user);
-    const { passwordHash: _passwordHash, ...result } = saved;
-    return result;
+    const { firstName, lastName, language } = dto;
+    await this.usersRepository.manager.transaction(async manager => {
+      const { affected } = await manager.update(
+        User, { id: userId, isActive: true },
+        { firstName, lastName, ...(language && { language }) },
+      );
+      if (!affected) throw new NotFoundException('User not found');
+      await manager.upsert(
+        UserDetails, { userId, ...this.details(dto) }, ['userId'],
+      );
+    });
+    return this.findProfile(userId);
+  }
+
+  /** The required fields are never null here. */
+  private details(dto: ContactDetailsDto) {
+    const { phone, street, zipCode, city } = dto;
+    return { ...contactDetails(dto), phone, street, zipCode, city };
   }
 
   async findByEmail(email: string) {
@@ -135,6 +161,9 @@ export class UsersService {
 
     user.deletedAt =
       new Date();
+
+    // The row of the user stays, address and insurance data do not.
+    await this.usersRepository.manager.delete(UserDetails, { userId });
 
     return this.usersRepository.save(
       user,

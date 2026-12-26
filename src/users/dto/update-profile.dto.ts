@@ -1,11 +1,14 @@
 import { IsIn, IsNotEmpty, IsOptional, IsString, MaxLength } from 'class-validator';
 
-export class UpdateProfileDto {
-  @IsOptional() @IsString() @IsNotEmpty() @MaxLength(100)
-  firstName?: string;
+import { ContactDetailsDto, Trim } from './contact-details.dto.js';
 
-  @IsOptional() @IsString() @IsNotEmpty() @MaxLength(100)
-  lastName?: string;
+/** The complete profile; the email address is the login and stays unchanged. */
+export class UpdateProfileDto extends ContactDetailsDto {
+  @Trim() @IsString() @IsNotEmpty() @MaxLength(100)
+  firstName!: string;
+
+  @Trim() @IsString() @IsNotEmpty() @MaxLength(100)
+  lastName!: string;
 
   @IsOptional() @IsString() @IsIn(['de', 'en', 'fr', 'it'])
   language?: string;

@@ -1,10 +1,8 @@
-import { Transform } from 'class-transformer';
 import { IsEmail, IsString, MaxLength, MinLength } from 'class-validator';
 
-const Trim = () => Transform(({ value }: { value: unknown }) =>
-  typeof value === 'string' ? value.trim() : value);
+import { ContactDetailsDto, Trim } from '../../users/dto/contact-details.dto.js';
 
-export class RegisterDto {
+export class RegisterDto extends ContactDetailsDto {
   @Trim() @IsEmail() @MaxLength(255)
   email!: string;
 

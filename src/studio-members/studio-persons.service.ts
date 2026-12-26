@@ -1,7 +1,11 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import {
+  ForbiddenException, Injectable, NotFoundException,
+} from '@nestjs/common';
 import { DataSource, EntityManager } from 'typeorm';
 
 import { admitToStudio } from '../courses/studio-membership.js';
+import { contactDetails } from '../users/dto/contact-details.dto.js';
+import { UserDetails } from '../users/entities/user-details.entity.js';
 import { User } from '../users/entities/user.entity.js';
 import type { StudioPersonDto } from './dto/studio-person.dto.js';
 import { StudioPerson } from './entities/studio-person.entity.js';
@@ -23,54 +27,59 @@ export class StudioPersonsService {
       const userId = identifiers[0].id as string;
       await admitToStudio(manager, tenantId, userId);
       await manager.insert(StudioPerson, {
-        userId, tenantId, ...this.details(dto),
+        userId, tenantId, ...this.record(dto),
       });
       return { userId };
     });
   }
 
-  /** Details nobody has recorded yet are null. */
+  /** Details that are not known yet are null. */
   async findOne(tenantId: string, userId: string) {
     const { user, hasLogin } = await this.findMember(
       this.dataSource.manager, tenantId, userId,
     );
-    const person = await this.dataSource.manager.findOneBy(
-      StudioPerson, { tenantId, userId },
-    );
+    const { manager } = this.dataSource;
+    const person = await manager.findOneBy(StudioPerson, { tenantId, userId });
+    const details = hasLogin
+      ? await manager.findOneBy(UserDetails, { userId }) : person;
     return {
       userId,
       hasLogin,
       firstName: user.firstName,
       lastName: user.lastName,
       email: user.email ?? person?.email ?? null,
-      phone: person?.phone ?? null,
-      street: person?.street ?? null,
-      zipCode: person?.zipCode ?? null,
-      city: person?.city ?? null,
       remarks: person?.remarks ?? null,
-      ahvNumber: person?.ahvNumber ?? null,
-      healthInsurer: person?.healthInsurer ?? null,
-      insuranceNumber: person?.insuranceNumber ?? null,
+      ...contactDetails(details),
     };
   }
 
-  /** Name and email of an account belong to its user and stay unchanged. */
+  /** Only people without login; everybody else maintains the own profile. */
   async update(
     tenantId: string, userId: string, dto: StudioPersonDto,
   ): Promise<void> {
     await this.dataSource.transaction(async manager => {
       const { hasLogin } = await this.findMember(manager, tenantId, userId);
-      if (!hasLogin) {
-        await manager.update(
-          User, { id: userId, managedByTenantId: tenantId },
-          { firstName: dto.firstName, lastName: dto.lastName },
-        );
+      if (hasLogin) {
+        throw new ForbiddenException('Members maintain their own details');
       }
-      await manager.upsert(StudioPerson, {
-        userId, tenantId, ...this.details(dto),
-        ...(hasLogin && { email: null }),
-      }, ['tenantId', 'userId']);
+      await manager.update(
+        User, { id: userId, managedByTenantId: tenantId },
+        { firstName: dto.firstName, lastName: dto.lastName },
+      );
+      await manager.update(
+        StudioPerson, { tenantId, userId }, this.record(dto),
+      );
     });
+  }
+
+  /** Internal notes of the studio, for every plain member. */
+  async updateRemarks(
+    tenantId: string, userId: string, remarks: string | null,
+  ): Promise<void> {
+    await this.findMember(this.dataSource.manager, tenantId, userId);
+    await this.dataSource.manager.upsert(
+      StudioPerson, { tenantId, userId, remarks }, ['tenantId', 'userId'],
+    );
   }
 
   /** Active plain members, the same people as in the list of members. */
@@ -96,17 +105,9 @@ export class StudioPersonsService {
     return { user, hasLogin: member.hasLogin };
   }
 
-  private details(dto: StudioPersonDto) {
+  private record(dto: StudioPersonDto) {
     return {
-      email: dto.email,
-      phone: dto.phone,
-      street: dto.street,
-      zipCode: dto.zipCode,
-      city: dto.city,
-      remarks: dto.remarks ?? null,
-      ahvNumber: dto.ahvNumber ?? null,
-      healthInsurer: dto.healthInsurer ?? null,
-      insuranceNumber: dto.insuranceNumber ?? null,
+      email: dto.email, remarks: dto.remarks ?? null, ...contactDetails(dto),
     };
   }
 }

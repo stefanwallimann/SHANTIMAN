@@ -118,9 +118,14 @@ export class GdprService {
 
     delete safeProfile.passwordHash;
 
+    const details =
+      await this.usersService.findDetails(userId);
+
     return {
       profile:
         safeProfile,
+
+      details,
 
       memberships,
 

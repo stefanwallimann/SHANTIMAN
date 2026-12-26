@@ -3,10 +3,11 @@ import {
 } from 'typeorm';
 
 /**
- * Details of a member, recorded by the owners of one studio. The name is in
- * the user, also for people without login (`managedByTenantId`), so that
- * enrollments and attendance treat everybody alike. Contains insurance data:
- * only for owners.
+ * What the owners of one studio record about a member: everything for people
+ * without login (`managedByTenantId`), only the internal remarks for members
+ * with a login, whose details are in `UserDetails`. The name is always in the
+ * user, so that enrollments and attendance treat everybody alike. Contains
+ * insurance data: only for owners.
  */
 @Entity('studio_persons')
 export class StudioPerson {
@@ -23,17 +24,17 @@ export class StudioPerson {
   @Column({ type: 'varchar', length: 255, nullable: true })
   email!: string | null;
 
-  @Column({ length: 30 })
-  phone!: string;
+  @Column({ type: 'varchar', length: 30, nullable: true })
+  phone!: string | null;
 
-  @Column({ length: 255 })
-  street!: string;
+  @Column({ type: 'varchar', length: 255, nullable: true })
+  street!: string | null;
 
-  @Column({ name: 'zip_code', length: 10 })
-  zipCode!: string;
+  @Column({ name: 'zip_code', type: 'varchar', length: 10, nullable: true })
+  zipCode!: string | null;
 
-  @Column({ length: 100 })
-  city!: string;
+  @Column({ type: 'varchar', length: 100, nullable: true })
+  city!: string | null;
 
   @Column({ type: 'varchar', length: 2000, nullable: true })
   remarks!: string | null;

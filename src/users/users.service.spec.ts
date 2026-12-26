@@ -10,6 +10,12 @@ import {
   UsersService,
 } from './users.service.js';
 
+import { UserDetails } from './entities/user-details.entity.js';
+
+const details = {
+  phone: '041 000 00 00', street: 'Weg 1', zipCode: '6460', city: 'Altdorf',
+};
+
 describe(
   'UsersService',
   () => {
@@ -24,6 +30,12 @@ describe(
         findOne: vi.fn(),
         create: vi.fn(v => v),
         save: vi.fn(v => v),
+        manager: {
+          save: vi.fn((_entity, v) => repository.save(v)),
+          insert: vi.fn(),
+          delete: vi.fn(),
+          transaction: vi.fn(work => work(repository.manager)),
+        },
       };
 
       service =
@@ -157,6 +169,9 @@ describe(
         expect(
           user.deletedAt,
         ).toBeInstanceOf(Date);
+
+        expect(repository.manager.delete)
+          .toHaveBeenCalledWith(UserDetails, { userId: '1' });
       },
     );
 
@@ -237,6 +252,7 @@ describe(
           password: 'secret123',
           firstName: 'Test',
           lastName: 'User',
+          ...details,
         });
 
         expect(
@@ -259,6 +275,7 @@ describe(
         password: 'twelve-chars-long',
         firstName: 'Anna',
         lastName: 'Muster',
+        ...details,
       });
       expect(email).toBe('anna@example.invalid');
 

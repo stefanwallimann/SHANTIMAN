@@ -12,6 +12,10 @@ const dto = {
   firstName: 'Anna',
   lastName: 'Muster',
   password: 'twelve-chars-long',
+  phone: '041 000 00 00',
+  street: 'Weg 1',
+  zipCode: '6460',
+  city: 'Altdorf',
 };
 
 describe('registration', () => {
@@ -75,17 +79,22 @@ describe('registration', () => {
 
     it('trims names and address but not the password', async () => {
       await expect(validate({
+        ...dto,
         email: ' anna@example.invalid ',
         firstName: ' Anna ',
         lastName: ' Muster ',
         password: ' twelve-chars-long ',
-      })).resolves.toEqual({ ...dto, password: ' twelve-chars-long ' });
+      })).resolves.toMatchObject({ ...dto, password: ' twelve-chars-long ' });
     });
 
     it.each([
       ['a blank name', { firstName: '   ' }],
       ['an invalid address', { email: 'anna' }],
       ['a short password', { password: 'eleven-char' }],
+      ['a missing address', { street: undefined }],
+      ['an invalid phone number', { phone: 'abc' }],
+      ['an invalid AHV number', { ahvNumber: '756.9217.0769.84' }],
+      ['internal remarks', { remarks: 'x' }],
       ['a studio', { tenantId: 'tenant-1' }],
       ['a role', { roles: ['SUPER_ADMIN'] }],
       ['a confirmed address', { emailVerified: true }],

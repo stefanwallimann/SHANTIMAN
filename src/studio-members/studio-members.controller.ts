@@ -9,7 +9,7 @@ import { UserId } from '../auth/decorators/user-id.decorator.js';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard.js';
 import { RolesGuard } from '../auth/guards/roles.guard.js';
 import { TenantContextGuard } from '../auth/guards/tenant-context.guard.js';
-import { StudioPersonDto } from './dto/studio-person.dto.js';
+import { RemarksDto, StudioPersonDto } from './dto/studio-person.dto.js';
 import { StudioMembersService } from './studio-members.service.js';
 import { StudioPersonsService } from './studio-persons.service.js';
 
@@ -50,6 +50,16 @@ export class StudioMembersController {
     @Body() dto: StudioPersonDto,
   ) {
     return this.persons.update(tenantId, userId, dto);
+  }
+
+  @Put(':userId/remarks')
+  @HttpCode(204)
+  updateRemarks(
+    @TenantId() tenantId: string,
+    @Param('userId', ParseUUIDPipe) userId: string,
+    @Body() { remarks }: RemarksDto,
+  ) {
+    return this.persons.updateRemarks(tenantId, userId, remarks ?? null);
   }
 
   @Delete(':userId')

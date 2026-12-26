@@ -51,7 +51,7 @@ export class UsersController {
   async me(
     @Req() req: any,
   ) {
-    return this.usersService.findById(
+    return this.usersService.findProfile(
       req.user.userId,
     );
   }
