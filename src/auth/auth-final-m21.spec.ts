@@ -19,6 +19,7 @@ describe('M2.1 Resolver Security', () => {
     roles = { find: vi.fn() };
     resolver = new TenantRoleResolverService(assignments, roles, {
       findOne: vi.fn().mockResolvedValue({ id: 'tenant-1', isActive: true }),
+      query: vi.fn().mockResolvedValue([]),
     } as any);
   });
 

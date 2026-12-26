@@ -2,6 +2,7 @@ import { Injectable, NotFoundException } from '@nestjs/common';
 import { DataSource } from 'typeorm';
 
 import { endStudioMembership } from '../courses/studio-membership.js';
+import { hasSelfService, selfServiceOn } from '../tenants/self-service.js';
 
 /** Course titles that ending the membership affects. */
 export interface AffectedCourses {
@@ -52,6 +53,7 @@ export class StudioMembersService {
   async findAffected(
     tenantId: string, userId: string,
   ): Promise<AffectedCourses> {
+    await this.assertSelfService(tenantId);
     const [affected]: AffectedCourses[] = await this.dataSource.query(
       `SELECT ${AFFECTED} FROM tenant_users tu
        WHERE tu.tenant_id = $1 AND tu.user_id = $2 AND tu.status = 'ACTIVE'`,
@@ -61,6 +63,12 @@ export class StudioMembersService {
     return affected;
   }
 
+  /** The member's own request; without self-service only owners can do it. */
+  async leave(tenantId: string, userId: string): Promise<void> {
+    await this.assertSelfService(tenantId);
+    await this.endMembership(tenantId, userId, userId);
+  }
+
   async endMembership(
     tenantId: string, userId: string, actorId: string,
   ): Promise<void> {
@@ -68,7 +76,14 @@ export class StudioMembersService {
       endStudioMembership(manager, tenantId, userId, actorId));
   }
 
-  /** The user's latest enrollment per course, in all studios. */
+  /** Such a studio does not exist for its members. */
+  private async assertSelfService(tenantId: string): Promise<void> {
+    if (!(await hasSelfService(this.dataSource, tenantId))) {
+      throw new NotFoundException('Studio membership not found');
+    }
+  }
+
+  /** The latest enrollment per course, in all studios with self-service. */
   async findEnrollments(userId: string) {
     return this.dataSource.query(
       `SELECT * FROM (
@@ -83,7 +98,7 @@ export class StudioMembersService {
          INNER JOIN courses c
            ON c.tenant_id = e.tenant_id AND c.id = e.course_id
          INNER JOIN tenants t ON t.id = e.tenant_id
-         WHERE e.user_id = $1
+         WHERE e.user_id = $1 AND ${selfServiceOn('e.tenant_id')}
          ORDER BY e.course_id, e.requested_at DESC
        ) latest
        ORDER BY "requestedAt" DESC`,

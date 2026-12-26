@@ -313,6 +313,16 @@ export class TenantsService {
     return this.tenantsRepository.save(tenant);
   }
 
+  async updateSelfService(id: string, enabled: boolean) {
+    if (!(await this.tenantsRepository.existsBy({ id }))) {
+      throw new NotFoundException('Tenant not found');
+    }
+    await this.settingsRepository.upsert(
+      { tenantId: id, publicRegistration: enabled }, ['tenantId'],
+    );
+    return { enabled };
+  }
+
   async findOne(id: string) {
     return this.tenantsRepository.findOne({
       where: { id },

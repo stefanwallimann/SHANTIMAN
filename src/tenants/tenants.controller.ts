@@ -6,6 +6,7 @@ import {
   Patch,
   Body,
   Param,
+  ParseUUIDPipe,
   Req,
   UnauthorizedException,
   BadRequestException,
@@ -17,6 +18,7 @@ import { CreateTenantDto } from './dto/create-tenant.dto.js';
 import { CreateTenantInvitationDto } from './dto/create-tenant-invitation.dto.js';
 import { TenantInvitationService } from './tenant-invitation.service.js';
 import { UpdateTenantStatusDto } from './dto/update-tenant-status.dto.js';
+import { UpdateTenantSelfServiceDto } from './dto/update-tenant-self-service.dto.js';
 
 import { JwtAuthGuard }
   from '../auth/guards/jwt-auth.guard.js';
@@ -105,6 +107,21 @@ export class TenantsController {
       id,
       dto.isActive,
     );
+  }
+
+  @UseGuards(
+    JwtAuthGuard,
+    RolesGuard,
+    PermissionsGuard,
+  )
+  @Roles('SUPER_ADMIN')
+  @Permissions('settings.manage')
+  @Patch(':id/self-service')
+  async updateSelfService(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: UpdateTenantSelfServiceDto,
+  ) {
+    return this.tenantsService.updateSelfService(id, dto.enabled);
   }
 
   // MVP-F1: Own studio only. The tenant id comes from the verified JWT.

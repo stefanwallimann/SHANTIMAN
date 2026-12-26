@@ -219,6 +219,115 @@ describe.skipIf(!database)('tenant isolation', () => {
     expect(await snapshot(db)).toEqual(before);
   });
 
+  describe('without self-service', () => {
+    const admin = { sub: PEOPLE.admin, tenantId: null };
+    const account = { sub: id('A', 'member'), tenantId: null };
+    const studioA = { studioId: id('A', 'tenant') };
+    const set = async (enabled: boolean) => {
+      const { status, text } = await call(
+        'PATCH /tenants/:id/self-service', admin,
+        { id: id('A', 'tenant') }, { enabled },
+      );
+      expect(status, text).toBe(200);
+    };
+
+    beforeEach(() => set(false));
+
+    it.each(NAMED_ROUTES.filter(([, { actor }]) => actor === 'member'))(
+      '%s rejects members', async (_, item) => {
+        const before = await snapshot(db);
+        const { status, text } =
+          await callStudioRoute(item, inStudio(id('A', 'member')));
+        expect(status, text).toBe(401);
+        expect(await snapshot(db)).toEqual(before);
+      },
+    );
+
+    it.each(NAMED_ROUTES.filter(
+      ([, { actor, broken }]) => actor === 'owner' && !broken,
+    ))('%s still works for owners', async (_, item) => {
+      if (item.prepare) await db.query(item.prepare);
+      const { status, text } =
+        await callStudioRoute(item, inStudio(id('A', 'owner')));
+      expect(status, text).toBeLessThan(300);
+    });
+
+    it('takes no check-in from staff who also participate', async () => {
+      await db.query(
+        `INSERT INTO course_enrollments (tenant_id, course_id, user_id, status)
+         VALUES ($1, $2, $3, 'APPROVED')`,
+        [id('A', 'tenant'), id('A', 'course'), id('A', 'staff')],
+      );
+      const checkIn = () => call(
+        'POST /courses/:courseId/lessons/:lessonId/checkin',
+        inStudio(id('A', 'staff')),
+        { courseId: id('A', 'course'), lessonId: id('A', 'lesson') },
+      );
+      expect((await checkIn()).status).toBe(403);
+      await set(true);
+      expect((await checkIn()).status).toBe(201);
+    });
+
+    it.each([
+      'GET /studios', 'GET /auth/studios', 'GET /account/enrollments',
+      'GET /notifications/mine',
+    ])('%s hides the studio from members', async route => {
+      const { status, text } = await call(route, account);
+      expect(status, text).toBe(200);
+      expect(findLeaks(text, 'A')).toEqual([]);
+      await set(true);
+      expect((await call(route, account)).text).toContain(id('A', 'tenant'));
+    });
+
+    it('is closed under its address too', async () => {
+      const course = { ...studioA, courseId: id('A', 'freeCourse') };
+      const before = await snapshot(db);
+      for (const [route, params, expected] of [
+        ['GET /studios/:studioId', studioA, 404],
+        ['GET /studios/:studioId/courses/:courseId', course, 404],
+        ['POST /studios/:studioId/courses/:courseId/enrollments', course, 403],
+        ['PATCH /studios/:studioId/courses/:courseId/enrollments/:id/withdraw',
+          { ...studioA, courseId: id('A', 'otherCourse'), id: id('A', 'ownPending') },
+          403],
+        ['GET /account/memberships/:studioId', studioA, 404],
+        ['DELETE /account/memberships/:studioId', studioA, 404],
+        ['PATCH /notifications/:id/read',
+          { id: id('A', 'memberNotification') }, 404],
+      ] as const) {
+        const { status, text } = await call(route, account, params);
+        expect(status, `${route}: ${text}`).toBe(expected);
+        expect(findLeaks(text, 'A')).toEqual([]);
+      }
+      const enter = await call(
+        'POST /auth/studio', account, {}, { tenantId: id('A', 'tenant') },
+      );
+      expect(enter.status).toBe(403);
+      expect(await snapshot(db)).toEqual(before);
+    });
+
+    it('counts and marks no hidden notifications', async () => {
+      const unread = () =>
+        call('GET /notifications/mine/unread-count', account);
+      expect((await unread()).text).toBe('{"count":0}');
+      await call('PATCH /notifications/mine/read', account);
+      await set(true);
+      expect((await unread()).text).toBe('{"count":2}');
+    });
+
+    it('keeps notifications of owners and leaves other studios alone', async () => {
+      const own = await call(
+        'GET /notifications/mine', inStudio(id('A', 'owner')),
+      );
+      expect(own.text).toContain(id('A', 'ownerNotification'));
+      expect((await call('GET /courses', inStudio(id('B', 'member'), 'B'))).status)
+        .toBe(200);
+      const both = { sub: PEOPLE.bothMember, tenantId: null };
+      const studios = (await call('GET /auth/studios', both)).text;
+      expect(studios).toContain(id('B', 'tenant'));
+      expect(studios).not.toContain(id('A', 'tenant'));
+    });
+  });
+
   it('rejects a token for a studio the user does not belong to', async () => {
     for (const key of ['owner', 'staff', 'member', 'applicant'] as const) {
       const { status } =

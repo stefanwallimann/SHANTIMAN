@@ -64,7 +64,9 @@ describe('LessonCheckinService', () => {
 
     await service.checkIn('t', 'c', 'l', 'u');
 
-    expect(manager.query).toHaveBeenCalledOnce();
+    expect(manager.query.mock.calls.filter(
+      ([sql]: string[]) => sql.includes('pg_advisory_xact_lock'),
+    )).toHaveLength(1);
     expect(manager.query.mock.calls[0][0]).toContain(
       'pg_advisory_xact_lock',
     );
@@ -77,7 +79,9 @@ describe('LessonCheckinService', () => {
 
     await service.withdrawCheckin('t', 'c', 'l', 'u');
 
-    expect(manager.query).toHaveBeenCalledOnce();
+    expect(manager.query.mock.calls.filter(
+      ([sql]: string[]) => sql.includes('pg_advisory_xact_lock'),
+    )).toHaveLength(1);
   });
 
   it('creates a CHECKED_IN record', async () => {
@@ -158,4 +162,16 @@ describe('LessonCheckinService', () => {
     });
   });
 
+
+  it('rejects check-in and withdrawal without self-service', async () => {
+    const { service, manager, checkins } = setup();
+    manager.query.mockImplementation(async (sql: string) =>
+      sql.includes('public_registration') ? [{}] : []);
+
+    await expect(service.checkIn('t', 'c', 'l', 'u'))
+      .rejects.toThrow('Lesson check-in disabled');
+    await expect(service.withdrawCheckin('t', 'c', 'l', 'u'))
+      .rejects.toThrow('Lesson check-in disabled');
+    expect(checkins.save).not.toHaveBeenCalled();
+  });
 });

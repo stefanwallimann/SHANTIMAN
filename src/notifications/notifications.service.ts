@@ -7,6 +7,7 @@ import {
 } from '@nestjs/typeorm';
 
 import {
+  In,
   Not,
   Repository,
 } from 'typeorm';
@@ -14,6 +15,10 @@ import {
 import {
   Notification,
 } from './entities/notification.entity.js';
+
+import {
+  findClosedStudios,
+} from '../tenants/self-service.js';
 
 import {
   NotificationStatus,
@@ -126,13 +131,21 @@ export class NotificationsService {
     });
   }
 
+  /** Members do not see studios without self-service. */
+  private async visibleTo(userId: string) {
+    const closed = await findClosedStudios(this.repository.manager, userId);
+    return closed.length === 0
+      ? { userId }
+      : { userId, tenantId: Not(In(closed)) };
+  }
+
   /**
    * Own notifications of all studios, also without a membership there.
    * isMember tells whether the user can enter the studio.
    */
   async findMine(userId: string, currentTenantId: string | null) {
     const notifications = await this.repository.find({
-      where: { userId },
+      where: await this.visibleTo(userId),
       order: { createdAt: 'DESC' },
       take: 100,
     });
@@ -162,13 +175,19 @@ export class NotificationsService {
 
   async countUnread(userId: string) {
     return this.repository.count({
-      where: { userId, status: Not(NotificationStatus.READ) },
+      where: {
+        ...await this.visibleTo(userId),
+        status: Not(NotificationStatus.READ),
+      },
     });
   }
 
   async markAllRead(userId: string): Promise<void> {
     await this.repository.update(
-      { userId, status: Not(NotificationStatus.READ) },
+      {
+        ...await this.visibleTo(userId),
+        status: Not(NotificationStatus.READ),
+      },
       { status: NotificationStatus.READ },
     );
   }
@@ -204,7 +223,7 @@ export class NotificationsService {
 
   async markRead(id: string, userId: string) {
     const notification = await this.repository.findOne({
-      where: { id, userId },
+      where: { id, ...await this.visibleTo(userId) },
     });
     if (!notification) return null;
 

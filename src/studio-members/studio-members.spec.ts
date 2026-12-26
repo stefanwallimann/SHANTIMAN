@@ -60,14 +60,14 @@ describe('membership endpoints', () => {
 
   it.each([['s', 'new'], ['other', null], [null, null]])(
     'leaving from a session in %s returns token %s', async (tenantId, token) => {
-      const service = { endMembership: vi.fn() };
+      const service = { leave: vi.fn() };
       const controller = new AccountController(
         service as any,
         { leaveStudio: async () => ({ accessToken: 'new' }) } as any,
       );
       await expect(controller.leave('s', { user: { userId: 'u', tenantId } } as any))
         .resolves.toEqual({ accessToken: token });
-      expect(service.endMembership).toHaveBeenCalledWith('s', 'u', 'u');
+      expect(service.leave).toHaveBeenCalledWith('s', 'u');
     },
   );
 

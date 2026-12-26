@@ -8,6 +8,7 @@ import { Lesson } from './entities/lesson.entity.js';
 import { LessonCheckin } from './entities/lesson-checkin.entity.js';
 import { Course } from '../courses/entities/course.entity.js';
 import { CourseEnrollment } from '../courses/entities/course-enrollment.entity.js';
+import { hasSelfService } from '../tenants/self-service.js';
 
 @Injectable()
 export class LessonCheckinService {
@@ -45,7 +46,10 @@ export class LessonCheckinService {
       throw new BadRequestException('Course is not published');
     }
 
-    if (!course.lessonCheckinEnabled) {
+    if (
+      !course.lessonCheckinEnabled ||
+      !(await hasSelfService(manager, tenantId))
+    ) {
       throw new ForbiddenException('Lesson check-in disabled');
     }
 

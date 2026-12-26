@@ -57,9 +57,9 @@ describe('StudiosService', () => {
   it('requests and withdraws only in active studios', async () => {
     const { service, enrollments } = setup([[], []]);
     await expect(service.requestEnrollment('s', 'c', 'u'))
-      .rejects.toThrow('Studio inactive');
+      .rejects.toThrow('Studio not available');
     await expect(service.withdrawEnrollment('s', 'c', 'e', 'u'))
-      .rejects.toThrow('Studio inactive');
+      .rejects.toThrow('Studio not available');
     expect(enrollments.requestEnrollment).not.toHaveBeenCalled();
     expect(enrollments.withdrawEnrollment).not.toHaveBeenCalled();
   });

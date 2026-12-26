@@ -227,6 +227,7 @@ export const PLATFORM_ROUTES = [
   'POST /tenants',
   'GET /tenants',
   'PATCH /tenants/:id/status',
+  'PATCH /tenants/:id/self-service',
   'PATCH /tenants/:id',
   'GET /tenants/:id',
   'GET /tenants/:id/settings',

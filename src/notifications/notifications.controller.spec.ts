@@ -35,7 +35,7 @@ describe('Notifications access', () => {
     const find = vi.fn().mockResolvedValue([
       { id: '1', tenantId: 'a' }, { id: '2', tenantId: 'b' },
     ]);
-    const query = vi.fn().mockResolvedValue([
+    const query = vi.fn().mockResolvedValueOnce([]).mockResolvedValueOnce([
       { id: 'a', name: 'Aare', isMember: true },
       { id: 'b', name: 'Birs', isMember: false },
     ]);
@@ -52,7 +52,10 @@ describe('Notifications access', () => {
   });
 
   it('marks only own notifications as read', async () => {
-    const repository = { findOne: vi.fn().mockResolvedValue(null), save: vi.fn() };
+    const repository = {
+      findOne: vi.fn().mockResolvedValue(null), save: vi.fn(),
+      manager: { query: vi.fn().mockResolvedValue([]) },
+    };
     const controller = new MyNotificationsController(
       new NotificationsService(repository as any),
     );

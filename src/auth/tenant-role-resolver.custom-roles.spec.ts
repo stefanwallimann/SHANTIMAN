@@ -52,6 +52,7 @@ describe('M3-P1 Custom Studio Role Security', () => {
 
     tenants = {
       findOne: vi.fn().mockResolvedValue({ id: tenantId, isActive: true }),
+      query: vi.fn().mockResolvedValue([]),
     };
 
     resolver = new TenantRoleResolverService(
@@ -274,6 +275,38 @@ describe('M3-P1 Custom Studio Role Security', () => {
       roles.find.mockResolvedValue([owner]);
 
       expect((await resolver.resolve(tenantId, userId)).roles).toEqual([]);
+    });
+  });
+
+  describe('without self-service', () => {
+    const system = (name: string) => ({
+      id: name, name, isSystemRole: true, tenantId: null,
+      permissions: [{ name: `${name}.permission` }],
+    });
+
+    async function resolve(...names: string[]) {
+      tenants.query.mockResolvedValue([{}]);
+      assignments.find.mockResolvedValue(names.map(roleId => ({ roleId })));
+      roles.find.mockResolvedValue(names.map(system));
+      return resolver.resolve(tenantId, userId);
+    }
+
+    it('gives members no access', async () => {
+      expect(await resolve('MEMBER', 'GUEST_MEMBER'))
+        .toEqual({ roles: [], permissions: [] });
+    });
+
+    it.each(['BUSINESS_OWNER', 'STAFF_MEMBER'])(
+      'keeps %s, but not as a member', async role => {
+        expect(await resolve(role, 'MEMBER')).toEqual({
+          roles: [role], permissions: [`${role}.permission`],
+        });
+      },
+    );
+
+    it('gives members of an inactive studio no access', async () => {
+      tenants.findOne.mockResolvedValue({ id: tenantId, isActive: false });
+      expect((await resolve('MEMBER')).roles).toEqual([]);
     });
   });
 

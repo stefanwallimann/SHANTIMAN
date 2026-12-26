@@ -37,6 +37,7 @@ describe('JWT Tenant Access Security', () => {
         id: 'tenant-1',
         isActive: true,
       }),
+      query: vi.fn().mockResolvedValue([]),
     };
 
     memberships = {
@@ -74,6 +75,13 @@ describe('JWT Tenant Access Security', () => {
       },
     });
     expect(result.tenantActive).toBe(true);
+    expect(result.selfService).toBe(true);
+  });
+
+  it('reports a studio without self-service', async () => {
+    tenants.query.mockResolvedValue([{}]);
+
+    expect((await strategy.validate(token)).selfService).toBe(false);
   });
 
   it('rejects inactive user', async () => {

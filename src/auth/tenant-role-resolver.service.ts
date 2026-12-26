@@ -24,6 +24,10 @@ import {
   Tenant,
 } from '../tenants/entities/tenant.entity.js';
 
+import {
+  hasSelfService,
+} from '../tenants/self-service.js';
+
 @Injectable()
 export class TenantRoleResolverService {
   constructor(
@@ -94,9 +98,19 @@ export class TenantRoleResolverService {
         role.tenantId === null,
     );
 
+    const selfService = await hasSelfService(this.tenants, tenantId);
+
     const tenantRoles = roles.filter(
       role => {
         if (!assignedRoleIds.has(role.id)) {
+          return false;
+        }
+
+        // Without self-service only owners and staff have access.
+        if (
+          !selfService &&
+          ['MEMBER', 'GUEST_MEMBER'].includes(role.name)
+        ) {
           return false;
         }
 

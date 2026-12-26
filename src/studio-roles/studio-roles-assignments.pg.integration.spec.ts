@@ -138,7 +138,10 @@ describe.skipIf(!enabled)(
         const resolver = new TenantRoleResolverService(
           ds.getRepository(TenantUserRole),
           ds.getRepository(Role),
-          { findOne: async () => ({ id: tenantId, isActive: true }) } as any,
+          {
+            findOne: async () => ({ id: tenantId, isActive: true }),
+            query: async () => [],
+          } as any,
         );
 
         await service.assignRole(

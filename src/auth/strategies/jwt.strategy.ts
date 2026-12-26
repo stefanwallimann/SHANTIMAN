@@ -12,6 +12,7 @@ import { Repository } from 'typeorm';
 import { User } from '../../users/entities/user.entity.js';
 import { Tenant } from '../../tenants/entities/tenant.entity.js';
 import { TenantUser } from '../../tenants/entities/tenant-user.entity.js';
+import { hasSelfService } from '../../tenants/self-service.js';
 import { TenantRoleResolverService }
   from '../tenant-role-resolver.service.js';
 
@@ -170,6 +171,8 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
       email: user.email,
       tenantId: tenant.id,
       tenantActive: tenant.isActive,
+      // For the UI only; the resolved roles already take it into account.
+      selfService: await hasSelfService(this.tenants, tenant.id),
       roles: resolved.roles,
       permissions: resolved.permissions,
       exp: payload.exp,

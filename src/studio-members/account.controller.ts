@@ -43,7 +43,7 @@ export class AccountController {
     @Param('studioId', ParseUUIDPipe) studioId: string,
     @Req() { user }: { user: Session & { tenantId: string | null } },
   ): Promise<{ accessToken: string | null }> {
-    await this.service.endMembership(studioId, user.userId, user.userId);
+    await this.service.leave(studioId, user.userId);
     return user.tenantId === studioId
       ? this.authService.leaveStudio(user)
       : { accessToken: null };

@@ -3,6 +3,7 @@ import { DataSource } from 'typeorm';
 
 import { TenantRoleResolverService } from '../auth/tenant-role-resolver.service.js';
 import { CourseEnrollmentService } from '../courses/course-enrollment.service.js';
+import { selfServiceOn } from '../tenants/self-service.js';
 
 const MAX_RESULTS = 100;
 const MAX_LESSONS = 20;
@@ -25,8 +26,9 @@ export interface OwnEnrollment {
 
 /**
  * What a studio shows to every signed-in user, also without a membership:
- * active studios and PUBLISHED courses only. The columns are listed one by
- * one so that internal fields (remarks, trainers, contact) stay internal.
+ * active studios with self-service and PUBLISHED courses only. The columns are
+ * listed one by one so that internal fields (remarks, trainers, contact) stay
+ * internal.
  */
 const COURSE_COLUMNS = `
   c.id, c.title, c.description, c.status,
@@ -63,7 +65,7 @@ export class StudiosService {
                   AND tu.status = 'ACTIVE'
               ) AS "isMember"
        FROM tenants t
-       WHERE t.is_active
+       WHERE t.is_active AND ${selfServiceOn('t.id')}
          AND strpos(lower(concat_ws(' ', t.name, t.city)), lower($2)) > 0
        ORDER BY lower(t.name), t.id
        LIMIT ${MAX_RESULTS}`,
@@ -75,7 +77,8 @@ export class StudiosService {
     const [studio] = await this.dataSource.query(
       `SELECT id, name, street, zip_code AS "zipCode", city, country,
               description, website
-       FROM tenants WHERE id = $1 AND is_active`,
+       FROM tenants t
+       WHERE t.id = $1 AND t.is_active AND ${selfServiceOn('t.id')}`,
       [studioId],
     );
     if (!studio) throw new NotFoundException('Studio not found');
@@ -102,6 +105,7 @@ export class StudiosService {
       `SELECT ${COURSE_COLUMNS}, ${OWN_ENROLLMENT}
        FROM courses c
        INNER JOIN tenants t ON t.id = c.tenant_id AND t.is_active
+         AND ${selfServiceOn('t.id')}
        WHERE c.tenant_id = $1 AND c.id = $3 AND c.status = 'PUBLISHED'`,
       [studioId, userId, courseId],
     );
@@ -128,7 +132,7 @@ export class StudiosService {
   async requestEnrollment(
     studioId: string, courseId: string, userId: string,
   ): Promise<OwnEnrollment> {
-    await this.assertActive(studioId);
+    await this.assertOpen(studioId);
     return this.own(
       await this.enrollments.requestEnrollment(studioId, courseId, userId),
     );
@@ -137,7 +141,7 @@ export class StudiosService {
   async withdrawEnrollment(
     studioId: string, courseId: string, enrollmentId: string, userId: string,
   ): Promise<OwnEnrollment> {
-    await this.assertActive(studioId);
+    await this.assertOpen(studioId);
     await this.enrollments.assertEnrollmentBelongsToCourse(
       studioId, courseId, enrollmentId,
     );
@@ -146,12 +150,17 @@ export class StudiosService {
     );
   }
 
-  /** Same rule as TenantContextGuard: an inactive studio is not writable. */
-  private async assertActive(studioId: string): Promise<void> {
+  /**
+   * As in TenantContextGuard an inactive studio is not writable; without
+   * self-service it takes no requests either.
+   */
+  private async assertOpen(studioId: string): Promise<void> {
     const active: unknown[] = await this.dataSource.query(
-      'SELECT 1 FROM tenants WHERE id = $1 AND is_active', [studioId],
+      `SELECT 1 FROM tenants t
+       WHERE t.id = $1 AND t.is_active AND ${selfServiceOn('t.id')}`,
+      [studioId],
     );
-    if (active.length === 0) throw new ForbiddenException('Studio inactive');
+    if (active.length === 0) throw new ForbiddenException('Studio not available');
   }
 
   private access(roles: string[]) {
