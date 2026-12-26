@@ -315,7 +315,7 @@ export class CourseEnrollmentService {
       }
 
       const membership = await manager.getRepository(TenantUser).findOne({
-        where: { tenantId, userId },
+        where: { tenantId, userId, status: 'ACTIVE' },
       });
 
       if (membership === null) {
@@ -418,7 +418,7 @@ export class CourseEnrollmentService {
               CASE WHEN $3::boolean THEN u.email END AS "email"
        FROM tenant_users tu
        INNER JOIN users u ON u.id = tu.user_id
-       WHERE tu.tenant_id = $1
+       WHERE tu.tenant_id = $1 AND tu.status = 'ACTIVE'
          AND u."isActive"
          AND NOT EXISTS (
            SELECT 1 FROM user_roles ur

@@ -18,6 +18,7 @@ import { TenantRoleResolverService }
 interface JwtPayload {
   sub: string;
   tenantId: string | null;
+  exp?: number;
 }
 
 @Injectable()
@@ -91,10 +92,16 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
     );
 
     if (payload.tenantId === null) {
+      // Signed in without a studio: no rights beyond the own account.
       if (!platformRole) {
-        throw new UnauthorizedException(
-          'Platform access denied',
-        );
+        return {
+          userId: user.id,
+          email: user.email,
+          tenantId: null,
+          roles: [],
+          permissions: [],
+          exp: payload.exp,
+        };
       }
 
       return {
@@ -109,6 +116,7 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
             ) ?? [],
           ),
         ],
+        exp: payload.exp,
       };
     }
 
@@ -134,6 +142,7 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
       where: {
         tenantId: tenant.id,
         userId: user.id,
+        status: 'ACTIVE',
       },
     });
 
@@ -163,6 +172,7 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
       tenantActive: tenant.isActive,
       roles: resolved.roles,
       permissions: resolved.permissions,
+      exp: payload.exp,
     };
   }
 }

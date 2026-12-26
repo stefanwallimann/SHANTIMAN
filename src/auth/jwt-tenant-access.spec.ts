@@ -156,13 +156,15 @@ describe('JWT Tenant Access Security', () => {
     expect(tenants.findOne).not.toHaveBeenCalled();
   });
 
-  it('rejects removed SUPER_ADMIN role', async () => {
-    await expect(
-      strategy.validate({
-        sub: 'user-1',
-        tenantId: null,
-      }),
-    ).rejects.toBeInstanceOf(UnauthorizedException);
+  it('leaves a session without a studio no rights', async () => {
+    const result = await strategy.validate({
+      sub: 'user-1',
+      tenantId: null,
+    });
+
+    expect(result.tenantId).toBeNull();
+    expect(result.roles).toEqual([]);
+    expect(result.permissions).toEqual([]);
   });
 
   it('rejects invalid token context', async () => {

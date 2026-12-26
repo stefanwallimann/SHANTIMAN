@@ -97,34 +97,36 @@ describe('M2.1 JWT security', () => {
       .toHaveBeenCalledWith('tenant-1', 'user-1');
   });
 
-  it('rejects missing tenant membership', async () => {
+  it('signs in without a studio when there is no membership', async () => {
     loginUser();
     memberships.find.mockResolvedValue([]);
 
-    await expect(
-      service.login('test@example.ch', 'secret'),
-    ).rejects.toThrow();
+    await service.login('test@example.ch', 'secret');
 
-    expect(jwt.signAsync).not.toHaveBeenCalled();
+    expect(jwt.signAsync).toHaveBeenCalledWith(
+      expect.objectContaining({ tenantId: null, roles: [], permissions: [] }),
+    );
   });
 
-  it('rejects ambiguous tenant selection', async () => {
+  it('signs in without a studio when there are several', async () => {
     loginUser();
 
     memberships.find.mockResolvedValue([
       { tenantId: 'tenant-1' },
       { tenantId: 'tenant-2' },
     ]);
+    tenants.findOne.mockImplementation(async ({ where }: any) =>
+      ({ id: where.id, name: where.id, isActive: true }));
+    resolver.resolve.mockResolvedValue({ roles: ['MEMBER'], permissions: [] });
 
-    await expect(
-      service.login('test@example.ch', 'secret'),
-    ).rejects.toThrow();
+    await service.login('test@example.ch', 'secret');
 
-    expect(resolver.resolve).not.toHaveBeenCalled();
-    expect(jwt.signAsync).not.toHaveBeenCalled();
+    expect(jwt.signAsync).toHaveBeenCalledWith(
+      expect.objectContaining({ tenantId: null, roles: [], permissions: [] }),
+    );
   });
 
-  it('rejects missing tenant role', async () => {
+  it('signs in without a studio when the role is missing', async () => {
     loginUser();
 
     memberships.find.mockResolvedValue([
@@ -136,10 +138,10 @@ describe('M2.1 JWT security', () => {
       permissions: [],
     });
 
-    await expect(
-      service.login('test@example.ch', 'secret'),
-    ).rejects.toThrow();
+    await service.login('test@example.ch', 'secret');
 
-    expect(jwt.signAsync).not.toHaveBeenCalled();
+    expect(jwt.signAsync).toHaveBeenCalledWith(
+      expect.objectContaining({ tenantId: null, roles: [], permissions: [] }),
+    );
   });
 });

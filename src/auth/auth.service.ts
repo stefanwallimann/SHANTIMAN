@@ -1,4 +1,4 @@
-import { Injectable, ForbiddenException } from '@nestjs/common';
+import { Injectable, UnauthorizedException, ForbiddenException } from '@nestjs/common';
 
 import * as bcrypt from 'bcrypt';
 
@@ -19,6 +19,26 @@ import { Tenant }
 
 import { LoginLimiter } from './login-limiter.service.js';
 import { TenantRoleResolverService } from './tenant-role-resolver.service.js';
+
+export interface StudioAccess {
+  tenantId: string;
+  name: string;
+  city: string | null;
+  isActive: boolean;
+  roles: string[];
+  permissions: string[];
+}
+
+/** `req.user` as built by JwtStrategy. */
+export interface Session {
+  userId: string;
+  email: string;
+  roles: string[];
+  exp: number;
+}
+
+/** Signed in without a studio: only the own account is accessible. */
+const ACCOUNT_ONLY = { tenantId: null, roles: [], permissions: [] };
 
 @Injectable()
 export class AuthService {
@@ -91,95 +111,101 @@ export class AuthService {
       role => role.name === 'SUPER_ADMIN',
     );
 
-    let tenantId: string | null = null;
-    let roles: string[] = [];
-    let permissions: string[] = [];
-
     if (isSuperAdmin) {
-      roles = ['SUPER_ADMIN'];
-
       const platformRole = globalRoles.find(
         role => role.name === 'SUPER_ADMIN',
       );
 
-      permissions = [
-        ...new Set(
-          platformRole?.permissions?.map(
-            permission => permission.name,
-          ) ?? [],
-        ),
-      ];
-
-    } else {
-      const memberships =
-        await this.tenantUsersRepository.find({
-          where: {
-            userId: user.id,
-          },
-        });
-
-      const tenantIds = [
-        ...new Set(
-          memberships.map(
-            membership => membership.tenantId,
+      return this.issueToken(user, {
+        tenantId: null,
+        roles: ['SUPER_ADMIN'],
+        permissions: [
+          ...new Set(
+            platformRole?.permissions?.map(
+              permission => permission.name,
+            ) ?? [],
           ),
-        ),
-      ];
-
-      if (tenantIds.length !== 1) {
-        throw new ForbiddenException(
-          'Tenant selection required or membership missing',
-        );
-      }
-
-      tenantId = tenantIds[0];
-
-      const tenant =
-        await this.tenantsRepository.findOne({
-          where: {
-            id: tenantId,
-          },
-        });
-
-      if (!tenant) {
-        throw new ForbiddenException(
-          'Tenant missing',
-        );
-      }
-
-      const resolved =
-        await this.tenantRoleResolver.resolve(
-          tenantId,
-          user.id,
-        );
-
-      if (resolved.roles.length === 0) {
-        throw new ForbiddenException(
-          tenant.isActive
-            ? 'No tenant role assigned'
-            : 'Tenant inactive',
-        );
-      }
-
-      roles = resolved.roles;
-      permissions = resolved.permissions;
+        ],
+      });
     }
 
+    // With no studio or several, the user starts without a studio.
+    const studios = await this.findStudios(user.id);
+    return this.issueToken(
+      user,
+      studios.length === 1 ? studios[0] : ACCOUNT_ONLY,
+    );
+  }
+
+  /** Studios the user may enter, with the rights they have there. */
+  async findStudios(userId: string): Promise<StudioAccess[]> {
+    const memberships = await this.tenantUsersRepository.find({
+      where: { userId, status: 'ACTIVE' },
+    });
+    const studios: StudioAccess[] = [];
+
+    for (const { tenantId } of memberships) {
+      const tenant = await this.tenantsRepository.findOne({
+        where: { id: tenantId },
+      });
+      if (!tenant) continue;
+
+      const { roles, permissions } =
+        await this.tenantRoleResolver.resolve(tenantId, userId);
+      if (roles.length === 0) continue;
+
+      studios.push({
+        tenantId,
+        name: tenant.name,
+        city: tenant.city ?? null,
+        isActive: tenant.isActive,
+        roles,
+        permissions,
+      });
+    }
+
+    return studios.sort((a, b) => a.name.localeCompare(b.name, 'de'));
+  }
+
+  /** Changes the studio of a session, which still ends at the same time. */
+  async selectStudio(session: Session, tenantId: string) {
+    const studio = session.roles.includes('SUPER_ADMIN')
+      ? undefined
+      : (await this.findStudios(session.userId))
+        .find(access => access.tenantId === tenantId);
+
+    if (!studio) {
+      throw new ForbiddenException('No access to this studio');
+    }
+
+    const expiresIn = session.exp - Math.floor(Date.now() / 1000);
+    if (!(expiresIn > 0)) {
+      throw new UnauthorizedException('Session expired');
+    }
+
+    return this.issueToken(
+      { id: session.userId, email: session.email }, studio, expiresIn,
+    );
+  }
+
+  private async issueToken(
+    user: { id: string; email: string },
+    access: Pick<StudioAccess, 'roles' | 'permissions'> &
+      { tenantId: string | null },
+    expiresIn?: number,
+  ) {
     const payload = {
       sub: user.id,
       email: user.email,
-      tenantId,
-      roles,
-      permissions,
+      tenantId: access.tenantId,
+      roles: access.roles,
+      permissions: access.permissions,
     };
 
-    const accessToken =
-      await this.jwtService.signAsync(
-        payload,
-      );
-
     return {
-      accessToken,
+      accessToken: expiresIn === undefined
+        ? await this.jwtService.signAsync(payload)
+        : await this.jwtService.signAsync(payload, { expiresIn }),
     };
   }
 }

@@ -1,6 +1,5 @@
 import { LoginLimiter } from './login-limiter.service.js';
 import { describe, expect, it, vi, beforeEach } from 'vitest';
-import { ForbiddenException } from '@nestjs/common';
 import * as bcrypt from 'bcrypt';
 import { AuthService } from './auth.service.js';
 
@@ -43,7 +42,7 @@ describe('BUSINESS_OWNER login without active studio', () => {
     );
   });
 
-  it('rejects other users of an inactive studio', async () => {
+  it('signs in other users of an inactive studio without a studio', async () => {
     const f = fixtures();
     const validHash = await bcrypt.hash('IsolatedTestPassword!123', 4);
     f.usersService.findByEmail.mockResolvedValue({
@@ -52,12 +51,13 @@ describe('BUSINESS_OWNER login without active studio', () => {
     });
     f.tenants.findOne.mockResolvedValue({ id: 'isolated-tenant', isActive: false });
     f.resolver.resolve.mockResolvedValue({ roles: [], permissions: [] });
-    await expect(f.service.login('approval@example.invalid', 'IsolatedTestPassword!123'))
-      .rejects.toBeInstanceOf(ForbiddenException);
-    expect(f.jwtService.signAsync).not.toHaveBeenCalled();
+    await f.service.login('approval@example.invalid', 'IsolatedTestPassword!123');
+    expect(f.jwtService.signAsync).toHaveBeenCalledWith(
+      expect.objectContaining({ tenantId: null, roles: [], permissions: [] }),
+    );
   });
 
-  it('does not issue a JWT when tenant membership is missing', async () => {
+  it('signs in without a studio when the membership is missing', async () => {
     const f = fixtures();
     const validHash = await bcrypt.hash('IsolatedTestPassword!123', 4);
     f.usersService.findByEmail.mockResolvedValue({
@@ -66,9 +66,10 @@ describe('BUSINESS_OWNER login without active studio', () => {
     });
     // No membership: the tenant lookup must never be reached.
     f.memberships.find.mockResolvedValue([]);
-    await expect(f.service.login('approval@example.invalid', 'IsolatedTestPassword!123'))
-      .rejects.toBeInstanceOf(ForbiddenException);
-    expect(f.jwtService.signAsync).not.toHaveBeenCalled();
+    await f.service.login('approval@example.invalid', 'IsolatedTestPassword!123');
+    expect(f.jwtService.signAsync).toHaveBeenCalledWith(
+      expect.objectContaining({ tenantId: null, roles: [], permissions: [] }),
+    );
     expect(f.tenants.findOne).not.toHaveBeenCalled();
   });
 });

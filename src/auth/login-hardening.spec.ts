@@ -73,14 +73,14 @@ describe('Login Hardening Security', () => {
     expect(tenants.findOne).not.toHaveBeenCalled();
   });
 
-  it('rejects missing tenant', async () => {
+  it('signs in without a studio when the tenant is missing', async () => {
     tenants.findOne.mockResolvedValue(null);
 
-    await expect(
-      service.login('test@example.ch', 'secret'),
-    ).rejects.toThrow();
+    await service.login('test@example.ch', 'secret');
 
-    expect(jwt.signAsync).not.toHaveBeenCalled();
+    expect(jwt.signAsync).toHaveBeenCalledWith(
+      expect.objectContaining({ tenantId: null, roles: [], permissions: [] }),
+    );
     expect(resolver.resolve).not.toHaveBeenCalled();
   });
 

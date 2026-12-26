@@ -20,7 +20,7 @@ export class UsersService {
     const users = await this.usersRepository.find({
       where: tenantId === null ? {} : {
         id: Raw(
-          (column) => `${column} IN (SELECT user_id FROM tenant_users WHERE tenant_id = :tenantId)`,
+          (column) => `${column} IN (SELECT user_id FROM tenant_users WHERE tenant_id = :tenantId AND status = 'ACTIVE')`,
           { tenantId },
         ),
       },

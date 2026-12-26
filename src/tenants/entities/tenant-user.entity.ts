@@ -1,4 +1,5 @@
 import {
+  Column,
   Entity,
   PrimaryColumn,
 } from 'typeorm';
@@ -16,4 +17,22 @@ export class TenantUser {
     type: 'uuid',
   })
   userId!: string;
+
+  /**
+   * ENDED keeps the history. Whoever ends a membership must delete the
+   * tenant_user_roles of the user in the same transaction.
+   */
+  @Column({
+    type: 'varchar',
+    length: 16,
+    default: 'ACTIVE',
+  })
+  status!: 'ACTIVE' | 'ENDED';
+
+  @Column({
+    name: 'ended_at',
+    type: 'timestamptz',
+    nullable: true,
+  })
+  endedAt!: Date | null;
 }

@@ -316,7 +316,7 @@ export class CourseResponsibilityService {
   private async lockMembership(tenantId: string, userId: string, manager: EntityManager): Promise<void> {
     const members: Array<{ user_id: string }> = await manager.query(
       `SELECT user_id FROM tenant_users
-       WHERE tenant_id = $1 AND user_id = $2
+       WHERE tenant_id = $1 AND user_id = $2 AND status = 'ACTIVE'
        FOR UPDATE`,
       [tenantId, userId],
     );
