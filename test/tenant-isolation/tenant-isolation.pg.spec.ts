@@ -254,7 +254,7 @@ describe.skipIf(!database)('tenant isolation', () => {
 
       const list = (await call('GET /studio-members', owner)).text;
       expect(JSON.parse(list)).toContainEqual(expect.objectContaining({
-        userId, email: 'lea@example.invalid', hasLogin: false,
+        userId, email: 'lea@example.invalid', hasLogin: false, hasDetails: true,
       }));
       // Insurance data only in the record itself.
       expect(list).not.toContain('Kasse');
@@ -295,13 +295,57 @@ describe.skipIf(!database)('tenant isolation', () => {
       expect(secondary.status, secondary.text).toBe(409);
     });
 
-    it('is closed to staff and to members with a login', async () => {
+    it('is closed to everyone but owners, and to owners and staff as members', async () => {
       for (const key of ['staff', 'member'] as const) {
         expect((await call('GET /studio-members/persons/:userId',
           inStudio(id('A', key)), managed)).status).toBe(403);
       }
-      expect((await call('GET /studio-members/persons/:userId', owner,
-        { userId: id('A', 'member') })).status).toBe(404);
+      for (const key of ['owner', 'staff'] as const) {
+        expect((await call('GET /studio-members/persons/:userId', owner,
+          { userId: id('A', key) })).status).toBe(404);
+      }
+    });
+
+    it('completes a member with a login, separately in each studio', async () => {
+      const userId = PEOPLE.bothMember;
+      const route = 'studio-members/persons/:userId';
+      const show = async (studio: Studio) => JSON.parse((await call(
+        `GET /${route}`, inStudio(id(studio, 'owner'), studio), { userId },
+      )).text) as Record<string, unknown>;
+      const [account] = await db.query(
+        'SELECT * FROM users WHERE id = $1', [userId],
+      );
+      const empty = {
+        hasLogin: true, firstName: account.firstName, email: account.email,
+        phone: null, street: null, zipCode: null, city: null,
+      };
+      expect(await show('A')).toMatchObject(empty);
+
+      const values = {
+        firstName: 'Fremd', lastName: 'Fremd', email: 'fremd@example.invalid',
+        phone: '041 000 00 00', street: 'Weg 1', zipCode: '6460',
+        city: 'Altdorf',
+      };
+      const save = (body: object) => call(`PUT /${route}`, owner, { userId }, body);
+      expect((await save({ ...values, street: '' })).status).toBe(400);
+      expect(await show('A')).toMatchObject(empty);
+      expect((await save(values)).status).toBe(204);
+      expect((await save({ ...values, city: 'Zug' })).status).toBe(204);
+      expect(await show('A')).toMatchObject({
+        ...empty, phone: '041 000 00 00', street: 'Weg 1', zipCode: '6460',
+        city: 'Zug',
+      });
+      expect(await show('B')).toMatchObject(empty);
+      // Name and email belong to the account.
+      expect(await db.query('SELECT * FROM users WHERE id = $1', [userId]))
+        .toEqual([account]);
+      const list = JSON.parse((await call('GET /studio-members', owner)).text);
+      expect(list).toContainEqual(
+        expect.objectContaining({ userId, hasDetails: true }),
+      );
+      expect(list).toContainEqual(expect.objectContaining({
+        userId: id('A', 'member'), hasDetails: false,
+      }));
     });
 
     it('has no email or password in users', async () => {

@@ -3,21 +3,25 @@ import {
 } from 'typeorm';
 
 /**
- * Details of a person without login, whom one studio administers. The name is
- * in the user (`managedByTenantId`), so that enrollments and attendance treat
- * everybody alike. Contains insurance data: only for owners.
+ * Details of a member, recorded by the owners of one studio. The name is in
+ * the user, also for people without login (`managedByTenantId`), so that
+ * enrollments and attendance treat everybody alike. Contains insurance data:
+ * only for owners.
  */
 @Entity('studio_persons')
 export class StudioPerson {
   @PrimaryColumn({ name: 'user_id', type: 'uuid' })
   userId!: string;
 
-  @Column({ name: 'tenant_id', type: 'uuid' })
+  @PrimaryColumn({ name: 'tenant_id', type: 'uuid' })
   tenantId!: string;
 
-  /** Contact address, not a login. Several people may share one. */
-  @Column({ length: 255 })
-  email!: string;
+  /**
+   * Contact address of a person without login; several people may share one.
+   * Null for members with a login: theirs is in the user.
+   */
+  @Column({ type: 'varchar', length: 255, nullable: true })
+  email!: string | null;
 
   @Column({ length: 30 })
   phone!: string;
