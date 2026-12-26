@@ -500,6 +500,118 @@ describe.skipIf(!database)('tenant isolation', () => {
     });
   });
 
+  describe('studio dashboard', () => {
+    const owner = inStudio(id('A', 'owner'));
+    const get = async <T>(name: string, session = owner): Promise<T> => {
+      const { status, text } =
+        await call(`GET /studio-dashboard/${name}`, session);
+      expect(status, text).toBe(200);
+      expect(findLeaks(text, 'B')).toEqual([]);
+      return JSON.parse(text) as T;
+    };
+    type Figures = {
+      lessonsThisWeek: number; requests: number; previousRequests: number;
+      freePlaces: number;
+      courses: Array<{ courseId: string; participants: number }>;
+    };
+    /** Moves lessons to noon of a day of the current week in the studio. */
+    const move = (day: string, ...keys: Key[]) => db.query(
+      `UPDATE lessons l SET starts_at = ((${day}) + interval '12 hours')
+         AT TIME ZONE t.timezone
+       FROM tenants t WHERE t.id = l.tenant_id AND l.id = ANY($1::uuid[])`,
+      [keys.flatMap(key => [id('A', key), id('B', key)])],
+    );
+    const TODAY = `date_trunc('day', now() AT TIME ZONE t.timezone)`;
+    const MONDAY = `date_trunc('week', now() AT TIME ZONE t.timezone)`;
+
+    it('counts the lessons from Monday to Sunday', async () => {
+      const all = ['lesson', 'pastLesson', 'cancelledLesson', 'seriesLesson'] as const;
+      await move(`${MONDAY} - interval '1 day'`, ...all);
+      expect((await get<Figures>('figures')).lessonsThisWeek).toBe(0);
+      await move(`${MONDAY} + interval '7 days'`, ...all);
+      expect((await get<Figures>('figures')).lessonsThisWeek).toBe(0);
+      // Neither the cancelled lesson nor the draft counts.
+      await move(MONDAY, 'pastLesson', 'cancelledLesson');
+      await move(`${MONDAY} + interval '6 days'`, 'lesson', 'seriesLesson');
+      expect((await get<Figures>('figures')).lessonsThisWeek).toBe(2);
+    });
+
+    it('counts requests but no direct admissions, and free places', async () => {
+      const before = await get<Figures>('figures');
+      expect(before).toMatchObject({ requests: 5, previousRequests: 0 });
+      // Three published courses with 10 places, two participants.
+      expect(before.freePlaces).toBe(28);
+      expect(before.courses).toHaveLength(3);
+
+      const admitted = await call(
+        'POST /courses/:courseId/enrollments/manual', owner,
+        { courseId: id('A', 'course') }, { userId: id('A', 'plain') },
+      );
+      expect(admitted.status, admitted.text).toBe(201);
+      const after = await get<Figures>('figures');
+      expect(after).toMatchObject({ requests: 5, freePlaces: 27 });
+      expect(after.courses).toContainEqual(expect.objectContaining({
+        courseId: id('A', 'course'), participants: 3,
+      }));
+
+      // An approved request remains a request.
+      const approved = await call(
+        'PATCH /courses/:courseId/enrollments/:id/approve', owner,
+        { courseId: id('A', 'course'), id: id('A', 'pending') },
+      );
+      expect(approved.status, approved.text).toBe(200);
+      await db.query(
+        `UPDATE course_enrollments SET requested_at = now() - interval '8 days'
+         WHERE id = $1`, [id('A', 'ownPending')],
+      );
+      expect(await get<Figures>('figures')).toMatchObject({
+        requests: 4, previousRequests: 1, freePlaces: 26,
+      });
+    });
+
+    it('does not offset an overbooked course against free places', async () => {
+      await db.query(
+        'UPDATE courses SET default_capacity = 1 WHERE id = $1',
+        [id('A', 'course')],
+      );
+      expect((await get<Figures>('figures')).freePlaces).toBe(20);
+    });
+
+    it('lists the lessons of today, without drafts', async () => {
+      await move(TODAY, 'lesson', 'cancelledLesson', 'seriesLesson');
+      await move(`${TODAY} + interval '1 day'`, 'pastLesson');
+      const lessons = await get<Array<Record<string, unknown>>>('today');
+      expect(new Set(lessons.map(({ lessonId }) => lessonId)))
+        .toEqual(new Set([id('A', 'lesson'), id('A', 'cancelledLesson')]));
+      expect(lessons).toContainEqual(expect.objectContaining({
+        lessonId: id('A', 'lesson'), status: 'SCHEDULED', capacity: 10,
+        durationMinutes: 60, participants: 2, trainers: [`staff ${secret('A')}`],
+      }));
+    });
+
+    it('shows staff only what concerns their courses', async () => {
+      await move(TODAY, 'lesson');
+      const staff = (key: Key) => inStudio(id('A', key));
+      expect((await call('GET /studio-dashboard/figures', staff('staff'))).status)
+        .toBe(403);
+      for (const [key, lessons, requests] of [
+        ['staff', 1, 3], ['secondTrainer', 1, 0], ['freeStaff', 0, 0],
+      ] as const) {
+        expect(await get('today', staff(key)), key).toHaveLength(lessons);
+        expect(await get('requests', staff(key)), key).toHaveLength(requests);
+      }
+      expect(await get('requests')).toContainEqual(expect.objectContaining({
+        id: id('A', 'pending'), firstName: 'applicant', isStudioMember: false,
+        freePlaces: 8,
+      }));
+      for (const name of ['figures', 'today', 'requests']) {
+        expect((await call(
+          `GET /studio-dashboard/${name}`, staff('member'),
+        )).status).toBe(403);
+      }
+    });
+  });
+
   describe('without self-service', () => {
     const admin = { sub: PEOPLE.admin, tenantId: null };
     const account = { sub: id('A', 'member'), tenantId: null };

@@ -95,6 +95,10 @@ export const STUDIO_ROUTES: StudioRoute[] = [
   owner('PATCH /courses/:courseId/responsibility', course,
     pick => ({ userId: pick('owner') })),
 
+  owner('GET /studio-dashboard/figures'),
+  owner('GET /studio-dashboard/today'),
+  owner('GET /studio-dashboard/requests'),
+
   owner('GET /studio-owners'),
   owner('POST /studio-owners/secondary', {}, pick => ({ userId: pick('plain') }),
     { prepare: noSecondary }),

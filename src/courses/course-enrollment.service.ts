@@ -352,12 +352,15 @@ export class CourseEnrollmentService {
         throw new ConflictException('Course capacity reached');
       }
 
+      // Equal times tell a direct admission from an approved request.
+      const now = new Date();
       const saved = await repo.save(repo.create({
         tenantId,
         courseId,
         userId,
         status: 'APPROVED',
-        decidedAt: new Date(),
+        requestedAt: now,
+        decidedAt: now,
         decidedByUserId: actorId,
       }));
 
