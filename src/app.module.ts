@@ -82,12 +82,14 @@ import { BillingModule } from './billing/billing.module.js';
 import { StudioRolesModule }
   from './studio-roles/studio-roles.module.js';
 
+import { StudiosModule } from './studios/studios.module.js';
 import { DatabaseLogger } from './common/safe-logging.js';
 
 @Module({
   imports: [
     StudioRolesModule,
     CoursesModule,
+    StudiosModule,
     LessonsModule,
     CourseMessagesModule,
     TenantRegistrationModule,

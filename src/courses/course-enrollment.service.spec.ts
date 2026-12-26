@@ -54,13 +54,15 @@ describe('CourseEnrollment permissions', () => {
     (service as any).enrollments = { find };
     (service as any).dataSource = {
       getRepository: () => ({
-        find: async () => [{ id: "u1", firstName: "Mia", lastName: "Muster" }],
+        find: async () => [
+          { id: "u1", userId: "u1", firstName: "Mia", lastName: "Muster" },
+        ],
       }),
     };
     const result = await service.listCourseParticipants("t", "c", "owner");
     expect(result).toMatchObject([
-      { id: "enrollment-1", firstName: "Mia", lastName: "Muster" },
-      { id: "enrollment-2", firstName: null, lastName: null },
+      { id: "enrollment-1", firstName: "Mia", lastName: "Muster", isStudioMember: true },
+      { id: "enrollment-2", firstName: null, lastName: null, isStudioMember: false },
     ]);
     expect(find).toHaveBeenCalledWith({
       where: { tenantId: "t", courseId: "c" },

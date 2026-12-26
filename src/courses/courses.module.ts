@@ -25,6 +25,7 @@ import { CourseEnrollment } from './entities/course-enrollment.entity.js';
   exports: [
     TypeOrmModule,
     CoursesService,
+    CourseEnrollmentService,
   ],
 })
 export class CoursesModule {}

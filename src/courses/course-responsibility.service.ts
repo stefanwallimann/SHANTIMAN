@@ -2,6 +2,7 @@ import { Injectable, ConflictException, ForbiddenException, NotFoundException } 
 import { DataSource, EntityManager } from 'typeorm';
 
 import { removeTrainerAssignments } from './trainer-assignments.js';
+import { ensureSystemRole } from './studio-membership.js';
 
 export type OwnerRank = "PRIMARY" | "SECONDARY";
 
@@ -238,7 +239,7 @@ export class CourseResponsibilityService {
            )`,
         [tenantId, targetUserId],
       );
-      await this.ensureSystemRole(tenantId, targetUserId, manager);
+      await ensureSystemRole(manager, tenantId, targetUserId);
     });
   }
 
@@ -309,7 +310,7 @@ export class CourseResponsibilityService {
       if (!(await this.isStaffMember(tenantId, secondary.userId, manager))) {
         await removeTrainerAssignments(manager, tenantId, secondary.userId);
       }
-      await this.ensureSystemRole(tenantId, secondary.userId, manager);
+      await ensureSystemRole(manager, tenantId, secondary.userId);
     });
   }
 
@@ -324,24 +325,6 @@ export class CourseResponsibilityService {
     if (members.length !== 1) {
       throw new NotFoundException("Studio membership not found");
     }
-  }
-
-  /** Without a system role a user could not log in, so they become a MEMBER. */
-  private async ensureSystemRole(tenantId: string, userId: string, manager: EntityManager): Promise<void> {
-    await manager.query(
-      `INSERT INTO tenant_user_roles (tenant_id, user_id, role_id)
-       SELECT $1, $2, id FROM roles
-       WHERE name = 'MEMBER'
-         AND tenant_id IS NULL
-         AND is_system_role = true
-         AND NOT EXISTS (
-           SELECT 1 FROM tenant_user_roles tur
-           INNER JOIN roles r ON r.id = tur.role_id
-           WHERE tur.tenant_id = $1 AND tur.user_id = $2
-             AND r.is_system_role = true
-         )`,
-      [tenantId, userId],
-    );
   }
 
   /** Serializes owner changes of a studio and admits only its PRIMARY. */

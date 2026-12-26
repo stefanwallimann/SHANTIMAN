@@ -2,7 +2,10 @@ import { describe, it, expect, vi } from 'vitest';
 import { CourseEnrollmentService } from './course-enrollment.service.js';
 import * as notifications from '../notifications/course-notifications.js';
 
+import { admitToStudio } from './studio-membership.js';
+
 vi.mock('../notifications/course-notifications.js');
+vi.mock('./studio-membership.js');
 
 function setup(options: {
   status?: string;
@@ -90,6 +93,13 @@ describe('CourseEnrollment operations', () => {
     expect(notifications.notifyEnrollmentRequested).toHaveBeenCalledWith(
       manager, expect.objectContaining({ id: 'course' }), 'user',
     );
+  });
+
+  it('accepts requests of users outside the studio', async () => {
+    const { service } = setup({ roles: [] });
+    await expect(service.requestEnrollment('tenant', 'course', 'user'))
+      .resolves.toMatchObject({ status: 'PENDING' });
+    expect(admitToStudio).not.toHaveBeenCalled();
   });
 
   it('rejects enrollment for unpublished courses', async () => {
@@ -186,6 +196,7 @@ describe('CourseEnrollment decisions', () => {
     expect(notifications.notifyEnrollmentApproved).toHaveBeenCalledWith(
       manager, expect.objectContaining({ id: 'course' }), 'user', 'owner',
     );
+    expect(admitToStudio).toHaveBeenCalledWith(manager, 'tenant', 'user');
   });
 
   it('rejects a pending enrollment with reason', async () => {

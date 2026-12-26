@@ -8,6 +8,7 @@ import { User } from '../users/entities/user.entity.js';
 import { TenantUser } from '../tenants/entities/tenant-user.entity.js';
 import { assertEnrollmentStatusTransition, EnrollmentStatus } from './course-enrollment-status.rules.js';
 import { CoursesService } from './courses.service.js';
+import { admitToStudio } from './studio-membership.js';
 import { TenantRoleResolverService } from '../auth/tenant-role-resolver.service.js';
 import {
   notifyCapacityReached,
@@ -20,6 +21,8 @@ import {
 export type CourseParticipant = CourseEnrollment & {
   firstName: string | null;
   lastName: string | null;
+  /** False for applicants who become a member only with the approval. */
+  isStudioMember: boolean;
 };
 
 export interface EnrollmentCandidate {
@@ -39,9 +42,10 @@ export class CourseEnrollmentService {
     private readonly dataSource: DataSource,
   ) {}
 
+  /** For members and for users who do not belong to the studio yet. */
   async assertCanRequest(tenantId: string, userId: string): Promise<void> {
     const access = await this.roleResolver.resolve(tenantId, userId);
-    if (!access.roles.includes('MEMBER')) {
+    if (access.roles.length > 0 && !access.roles.includes('MEMBER')) {
       throw new ForbiddenException('MEMBER access required');
     }
   }
@@ -214,6 +218,9 @@ export class CourseEnrollmentService {
       locked.decidedByUserId = actorId;
 
       const saved = await repo.save(locked);
+      if (locked.userId) {
+        await admitToStudio(manager, tenantId, locked.userId);
+      }
       await notifyEnrollmentApproved(manager, course, locked.userId, actorId);
 
       if (approved + 1 >= course.defaultCapacity) {
@@ -461,7 +468,9 @@ export class CourseEnrollmentService {
 
     if (userIds.length === 0) {
       return enrollments.map(
-        enrollment => ({ ...enrollment, firstName: null, lastName: null }),
+        enrollment => ({
+          ...enrollment, firstName: null, lastName: null, isStudioMember: false,
+        }),
       );
     }
 
@@ -470,6 +479,10 @@ export class CourseEnrollmentService {
       where: { id: In(userIds) },
     });
     const byId = new Map(users.map(user => [user.id, user]));
+    const memberships = await this.dataSource.getRepository(TenantUser).find({
+      where: { tenantId, userId: In(userIds), status: 'ACTIVE' },
+    });
+    const members = new Set(memberships.map(({ userId }) => userId));
 
     return enrollments.map(enrollment => {
       const user = byId.get(enrollment.userId ?? '');
@@ -478,6 +491,7 @@ export class CourseEnrollmentService {
         ...enrollment,
         firstName: user?.firstName ?? null,
         lastName: user?.lastName ?? null,
+        isStudioMember: members.has(enrollment.userId ?? ''),
       };
     });
   }
