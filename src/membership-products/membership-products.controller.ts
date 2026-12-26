@@ -20,6 +20,10 @@ import {
 } from '../auth/guards/jwt-auth.guard.js';
 
 import {
+  TenantContextGuard,
+} from '../auth/guards/tenant-context.guard.js';
+
+import {
   PermissionsGuard,
 } from '../auth/guards/permissions.guard.js';
 
@@ -42,6 +46,7 @@ export class MembershipProductsController {
 
   @UseGuards(
     JwtAuthGuard,
+    TenantContextGuard,
     PermissionsGuard,
   )
   @Permissions('settings.manage')
@@ -57,6 +62,7 @@ export class MembershipProductsController {
 
   @UseGuards(
     JwtAuthGuard,
+    TenantContextGuard,
     PermissionsGuard,
   )
   @Permissions('settings.manage')
@@ -76,6 +82,7 @@ export class MembershipProductsController {
 
   @UseGuards(
     JwtAuthGuard,
+    TenantContextGuard,
     PermissionsGuard,
   )
   @Permissions('settings.manage')

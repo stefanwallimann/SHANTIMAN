@@ -1,0 +1,377 @@
+import { ValidationPipe, type INestApplication } from '@nestjs/common';
+import { JwtService } from '@nestjs/jwt';
+import { NestFactory } from '@nestjs/core';
+import { DataSource } from 'typeorm';
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+
+import {
+  findLeaks, findSecretLeaks, id, type Key, PEOPLE, secret, seed, snapshot,
+  type Studio,
+} from './fixture.js';
+import {
+  CROSS_STUDIO_ROUTES, PLATFORM_ROUTES, PUBLIC_ROUTES, STUDIO_ROUTES,
+  type StudioRoute,
+} from './routes.js';
+
+/**
+ * Keeps two studios apart, over HTTP against the whole application.
+ *
+ * Every route must be listed in routes.ts, so a new endpoint fails this test
+ * until it is covered. Runs only with SHANTIMAN_ISOLATION_DB, a database of
+ * its own that holds the schema, system roles and permissions. The test
+ * deletes everything else in it. create-db.sh creates one and prints how to
+ * run the test.
+ */
+const database = process.env.SHANTIMAN_ISOLATION_DB;
+const SAFE_NAME = /^shantiman_isolation_it_[0-9]{8}_[0-9]{6}$/;
+
+interface Response { status: number; text: string }
+
+describe.skipIf(!database)('tenant isolation', () => {
+  let app: INestApplication;
+  let db: DataSource;
+  let jwt: JwtService;
+  let base: string;
+
+  beforeAll(async () => {
+    if (!SAFE_NAME.test(database!)) throw new Error('Untrusted test database');
+    // Set before AppModule is loaded; .env does not override it.
+    process.env.DB_NAME = database;
+    const { AppModule } = await import('../../src/app.module.js');
+    app = await NestFactory.create(AppModule, { logger: false });
+    db = app.get(DataSource);
+    const [{ name }] = await db.query('SELECT current_database() AS name');
+    if (name !== database) throw new Error('Connected to the wrong database');
+
+    app.useGlobalPipes(new ValidationPipe({
+      whitelist: true, transform: true, forbidNonWhitelisted: true,
+    }));
+    await app.listen(0, '127.0.0.1');
+    base = await app.getUrl();
+    jwt = app.get(JwtService, { strict: false });
+  }, 60_000);
+
+  afterAll(async () => { await app?.close(); });
+
+  beforeEach(async () => { await seed(db); });
+
+  async function call(
+    route: string, session: { sub: string; tenantId: string | null },
+    params: Record<string, string> = {}, body?: object,
+  ): Promise<Response> {
+    const [method, pattern] = route.split(' ');
+    const path = pattern.replace(/:(\w+)/g, (_, name: string) => params[name]);
+    const response = await fetch(base + path, {
+      method,
+      headers: {
+        authorization: `Bearer ${await jwt.signAsync(session)}`,
+        ...(body && { 'content-type': 'application/json' }),
+      },
+      body: body && JSON.stringify(body),
+    });
+    return { status: response.status, text: await response.text() };
+  }
+
+  const NAMED_ROUTES = STUDIO_ROUTES.map(item => [item.route, item] as const);
+
+  const inStudio = (sub: string, studio: Studio = 'A') =>
+    ({ sub, tenantId: id(studio, 'tenant') });
+
+  /** Calls a studio route; `foreign` names the ids to take from studio B. */
+  async function callStudioRoute(
+    { route, params, body }: StudioRoute,
+    session: { sub: string; tenantId: string | null }, foreign: Key[] = [],
+  ) {
+    const pick = (key: Key) => {
+      // The withdrawn request must belong to the person who calls.
+      const actual = key === 'ownPending' && session.sub === PEOPLE.bothMember
+        ? 'bothPending' : key;
+      return id(foreign.includes(key) ? 'B' : 'A', actual);
+    };
+    return call(
+      route, session,
+      Object.fromEntries(
+        Object.entries(params).map(([name, key]) => [name, pick(key)]),
+      ),
+      body?.(pick),
+    );
+  }
+
+  function keysOf({ params, body }: StudioRoute): Key[] {
+    const keys = new Set(Object.values(params));
+    body?.(key => { keys.add(key); return key; });
+    return [...keys];
+  }
+
+  it('covers every route of the application', () => {
+    const router = app.getHttpAdapter().getInstance().router as {
+      stack: Array<{ route?: { path: string; methods: Record<string, boolean> } }>;
+    };
+    const actual = router.stack.flatMap(({ route }) => route
+      ? Object.keys(route.methods).map(m => `${m.toUpperCase()} ${route.path}`)
+      : []);
+    const listed = [
+      ...STUDIO_ROUTES.map(({ route }) => route),
+      ...PLATFORM_ROUTES, ...CROSS_STUDIO_ROUTES, ...PUBLIC_ROUTES,
+    ];
+    expect(actual.length).toBeGreaterThan(100);
+    expect([...listed].sort()).toEqual([...actual].sort());
+  });
+
+  describe('with own ids', () => {
+    it.each(NAMED_ROUTES)('%s shows nothing of the other studio', async (_, item) => {
+      if (item.prepare) await db.query(item.prepare);
+      const before = await snapshot(db);
+      const { status, text } =
+        await callStudioRoute(item, inStudio(id('A', item.actor)));
+
+      if (item.broken) {
+        // Remove `broken` in routes.ts as soon as the route works.
+        expect(status, text).toBe(item.broken.status);
+      } else {
+        expect(status, text).toBeLessThan(300);
+      }
+      expect(findLeaks(text, 'B')).toEqual([]);
+      expect(rowsOf('B', await snapshot(db))).toEqual(rowsOf('B', before));
+    });
+
+    it.each(NAMED_ROUTES)(
+      '%s stays in the studio of the session for a person in both',
+      async (_, item) => {
+        const person =
+          item.actor === 'owner' ? PEOPLE.bothOwner : PEOPLE.bothMember;
+        const before = await snapshot(db);
+        const { text } = await callStudioRoute(item, inStudio(person));
+        expect(findLeaks(text, 'B')).toEqual([]);
+        expect(rowsOf('B', await snapshot(db))).toEqual(rowsOf('B', before));
+      },
+    );
+  });
+
+  describe('with ids of the other studio', () => {
+    const cases = STUDIO_ROUTES.flatMap(item => {
+      const keys = keysOf(item);
+      const variants = keys.map(key => [key]);
+      if (keys.length > 1) variants.push(keys);
+      return variants.flatMap(foreign => (['single', 'both'] as const).map(
+        person => [
+          `${item.route} [${foreign.join(', ')}] as ${item.actor}, ${person}`,
+          { item, foreign, person },
+        ] as const,
+      ));
+    });
+
+    it.each(cases)('%s', async (_, { item, foreign, person }) => {
+      if (item.prepare) await db.query(item.prepare);
+      const both = item.actor === 'owner' ? PEOPLE.bothOwner : PEOPLE.bothMember;
+      const session =
+        inStudio(person === 'both' ? both : id('A', item.actor));
+      const before = await snapshot(db);
+      const { status, text } = await callStudioRoute(item, session, foreign);
+
+      expect(findLeaks(text, 'B')).toEqual([]);
+      expect(await snapshot(db)).toEqual(before);
+      if (item.broken) return;
+      if (item.emptyForForeign && status < 300) {
+        expect(['', '0', '[]', 'null']).toContain(text);
+      } else {
+        expect(status, text).toBeGreaterThanOrEqual(400);
+        expect(status, text).toBeLessThan(500);
+      }
+    });
+  });
+
+  describe('without a studio in the session', () => {
+    it.each(NAMED_ROUTES)('%s rejects everyone', async (_, item) => {
+      const before = await snapshot(db);
+      const people = [PEOPLE.nobody, id('A', item.actor)];
+      if (!item.platform) people.push(PEOPLE.admin);
+      for (const sub of people) {
+        const { status, text } =
+          await callStudioRoute(item, { sub, tenantId: null });
+        expect(findLeaks(text, 'A')).toEqual([]);
+        expect(findLeaks(text, 'B')).toEqual([]);
+        expect([401, 403], `${sub}: ${status} ${text}`).toContain(status);
+      }
+      expect(await snapshot(db)).toEqual(before);
+    });
+  });
+
+  it.each(NAMED_ROUTES.filter(([route]) => !route.startsWith('GET')))(
+    '%s changes nothing in an inactive studio', async (_, item) => {
+      await db.query('UPDATE tenants SET is_active = false');
+      const before = await snapshot(db);
+      const { status, text } =
+        await callStudioRoute(item, inStudio(id('A', item.actor)));
+      expect(status, text).toBe(403);
+      expect(await snapshot(db)).toEqual(before);
+    },
+  );
+
+  it.each(PLATFORM_ROUTES)('%s rejects studio sessions', async route => {
+    const before = await snapshot(db);
+    for (const studio of ['A', 'B'] as const) {
+      const { status, text } = await call(
+        route, inStudio(id('A', 'owner')), { id: id(studio, 'tenant') },
+        route.startsWith('GET') ? undefined : {},
+      );
+      expect(status, text).toBe(403);
+      expect(findLeaks(text, studio)).toEqual([]);
+    }
+    expect(await snapshot(db)).toEqual(before);
+  });
+
+  it('rejects a token for a studio the user does not belong to', async () => {
+    for (const key of ['owner', 'staff', 'member', 'applicant'] as const) {
+      const { status } =
+        await call('GET /courses', inStudio(id('A', key), 'B'));
+      expect(status).toBe(401);
+    }
+    expect((await call('GET /courses', inStudio(PEOPLE.admin))).status).toBe(401);
+  });
+
+  describe('across studios', () => {
+    const memberA = inStudio(id('A', 'member'));
+    const studioB = { studioId: id('B', 'tenant') };
+
+    it('enters only studios with a membership', async () => {
+      const list = await call('GET /auth/studios', memberA);
+      expect(list.status).toBe(200);
+      expect(findLeaks(list.text, 'B')).toEqual([]);
+
+      const enter = await call(
+        'POST /auth/studio', memberA, {}, { tenantId: id('B', 'tenant') },
+      );
+      expect(enter.status).toBeGreaterThanOrEqual(400);
+      expect(enter.text).not.toContain('accessToken');
+    });
+
+    it('shows only public data in the studio directory', async () => {
+      const courseB = { ...studioB, courseId: id('B', 'course') };
+      for (const [route, params] of [
+        ['GET /studios', {}],
+        ['GET /studios/:studioId', studioB],
+        ['GET /studios/:studioId/courses/:courseId', courseB],
+      ] as const) {
+        for (const session of [memberA, inStudio(id('A', 'owner'))]) {
+          const { status, text } = await call(route, session, params);
+          expect(status, text).toBe(200);
+          expect(text).toContain(
+            id('B', 'courseId' in params ? 'course' : 'tenant'),
+          );
+          expect(findSecretLeaks(text, 'B')).toEqual([]);
+        }
+      }
+      for (const params of [
+        { ...studioB, courseId: id('B', 'draftCourse') },
+        { ...studioB, courseId: id('A', 'course') },
+      ]) {
+        const { status } = await call(
+          'GET /studios/:studioId/courses/:courseId', memberA, params,
+        );
+        expect(status).toBe(404);
+      }
+    });
+
+    it('requests an enrollment without becoming a member', async () => {
+      const request = 'POST /studios/:studioId/courses/:courseId/enrollments';
+      const { status, text } = await call(
+        request, memberA, { ...studioB, courseId: id('B', 'course') },
+      );
+      expect(status, text).toBe(201);
+      expect(findSecretLeaks(text, 'B')).toEqual([]);
+      const memberships = await db.query(
+        'SELECT 1 FROM tenant_users WHERE tenant_id = $1 AND user_id = $2',
+        [id('B', 'tenant'), id('A', 'member')],
+      );
+      expect(memberships).toEqual([]);
+
+      const mixed = await call(
+        request, memberA, { ...studioB, courseId: id('A', 'freeCourse') },
+      );
+      expect(mixed.status).toBe(404);
+    });
+
+    it('withdraws only own requests', async () => {
+      const route =
+        'PATCH /studios/:studioId/courses/:courseId/enrollments/:id/withdraw';
+      const before = await snapshot(db);
+      const { status, text } = await call(route, memberA, {
+        ...studioB, courseId: id('B', 'otherCourse'), id: id('B', 'ownPending'),
+      });
+      expect(status, text).toBeGreaterThanOrEqual(400);
+      expect(status, text).toBeLessThan(500);
+      expect(await snapshot(db)).toEqual(before);
+
+      const own = await call(route, inStudio(PEOPLE.bothMember), {
+        ...studioB, courseId: id('B', 'otherCourse'), id: id('B', 'bothPending'),
+      });
+      expect(own.status, own.text).toBe(200);
+    });
+
+    it('ends only own memberships', async () => {
+      const before = await snapshot(db);
+      for (const route of [
+        'GET /account/memberships/:studioId',
+        'DELETE /account/memberships/:studioId',
+      ]) {
+        const { status, text } = await call(route, memberA, studioB);
+        expect(status).toBe(404);
+        expect(findLeaks(text, 'B')).toEqual([]);
+      }
+      expect(await snapshot(db)).toEqual(before);
+    });
+
+    it.each([
+      'GET /account/enrollments', 'GET /notifications/mine',
+      'GET /notifications/mine/unread-count', 'GET /me/export',
+      'GET /users/me', 'GET /auth/profile',
+    ])('%s returns only own data', async route => {
+      const { status, text } = await call(route, memberA);
+      expect(status, text).toBe(200);
+      expect(findLeaks(text, 'B')).toEqual([]);
+      for (const key of ['owner', 'plain', 'ownerNotification'] as const) {
+        expect(text).not.toContain(id('A', key));
+      }
+      expect(text).not.toContain('passwordHash');
+    });
+
+    it.each([
+      ['PATCH /notifications/mine/read', undefined],
+      ['PATCH /users/me', { firstName: 'New' }],
+      ['DELETE /me/account', undefined],
+    ] as const)('%s changes only own data', async (route, body) => {
+      const before = await snapshot(db);
+      const { status, text } = await call(route, memberA, {}, body);
+      expect(status, text).toBeLessThan(300);
+      expect(rowsOf('B', await snapshot(db))).toEqual(rowsOf('B', before));
+    });
+
+    it('reads only own notifications', async () => {
+      const before = await snapshot(db);
+      for (const foreign of [
+        id('B', 'memberNotification'), id('A', 'ownerNotification'),
+      ]) {
+        const { status } = await call(
+          'PATCH /notifications/:id/read', memberA, { id: foreign },
+        );
+        expect(status).toBe(404);
+      }
+      expect(await snapshot(db)).toEqual(before);
+      const own = await call('PATCH /notifications/:id/read', memberA,
+        { id: id('A', 'memberNotification') });
+      expect(own.status).toBe(200);
+      expect(own.text).toContain(secret('A'));
+    });
+  });
+});
+
+/** All rows that mention the studio by id, by person or by text. */
+function rowsOf(studio: Studio, content: Record<string, string>) {
+  return Object.fromEntries(Object.entries(content).map(([table, rows]) => [
+    table,
+    (JSON.parse(rows) as unknown[]).filter(
+      row => findLeaks(JSON.stringify(row), studio).length > 0,
+    ),
+  ]));
+}
