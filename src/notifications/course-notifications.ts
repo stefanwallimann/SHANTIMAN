@@ -33,8 +33,19 @@ async function notify(
   actorId: string,
   content: Content,
 ): Promise<void> {
-  const recipients = [...new Set(userIds)].filter(
+  const candidates = [...new Set(userIds)].filter(
     (userId): userId is string => userId !== null && userId !== actorId,
+  );
+  if (candidates.length === 0) return;
+
+  // Nobody could read the notifications of a person without login.
+  const withoutLogin: Array<{ id: string }> = await manager.query(
+    `SELECT id FROM users
+     WHERE id = ANY($1::uuid[]) AND managed_by_tenant_id IS NOT NULL`,
+    [candidates],
+  );
+  const recipients = candidates.filter(
+    userId => !withoutLogin.some(({ id }) => id === userId),
   );
   if (recipients.length === 0) return;
 

@@ -17,12 +17,22 @@ export class User {
   @PrimaryGeneratedColumn('uuid')
   id!: string;
 
+  /** Email and password are null only for a person without login. */
   @Index()
-  @Column({ unique: true })
+  @Column({ unique: true, nullable: true })
   email!: string;
 
-  @Column()
+  @Column({ nullable: true })
   passwordHash!: string;
+
+  /** Set for a person without login: the only studio that knows them. */
+  @Column({
+    name: 'managed_by_tenant_id',
+    type: 'uuid',
+    nullable: true,
+    select: false,
+  })
+  managedByTenantId?: string | null;
 
   @Column({ length: 100 })
   firstName!: string;

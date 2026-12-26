@@ -31,6 +31,10 @@ const lesson = { ...course, lessonId: 'lesson' } as const;
 const past = { ...course, lessonId: 'pastLesson' } as const;
 const series = { ...course, groupId: 'series' } as const;
 const message = { subject: 'New', body: 'New' };
+const person = {
+  firstName: 'New', lastName: 'Person', email: 'new@example.invalid',
+  phone: '041 000 00 00', street: 'Weg 1', zipCode: '6460', city: 'Altdorf',
+};
 const empty = { emptyForForeign: true };
 const billing = {
   broken: { status: 500, reason: 'billing entities are not in AppModule' },
@@ -102,6 +106,9 @@ export const STUDIO_ROUTES: StudioRoute[] = [
   owner('DELETE /studio-staff/:userId', { userId: 'staff' }),
   owner('GET /studio-members'),
   owner('DELETE /studio-members/:userId', { userId: 'member' }),
+  owner('POST /studio-members/persons', {}, () => person),
+  owner('GET /studio-members/persons/:userId', { userId: 'managed' }),
+  owner('PUT /studio-members/persons/:userId', { userId: 'managed' }, () => person),
   owner('GET /users'),
 
   owner('POST /courses/:courseId/lessons', course, () => ({ startsAt })),

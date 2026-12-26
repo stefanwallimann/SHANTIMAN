@@ -31,6 +31,7 @@ import { Role } from './roles/entities/role.entity.js';
 import { Permission } from './permissions/entities/permission.entity.js';
 
 import { Tenant } from './tenants/entities/tenant.entity.js';
+import { StudioPerson } from './studio-members/entities/studio-person.entity.js';
 import { TenantSettings } from './tenants/entities/tenant-settings.entity.js';
 import { TenantLocation } from './tenants/entities/tenant-location.entity.js';
 import { TenantStaff } from './tenants/entities/tenant-staff.entity.js';
@@ -141,6 +142,7 @@ import { DatabaseLogger } from './common/safe-logging.js';
         TenantStaff,
         TenantUser,
         TenantUserRole,
+        StudioPerson,
         TenantInvitation,
         InvitationDeliveryOutbox,
 

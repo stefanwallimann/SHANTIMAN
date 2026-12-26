@@ -16,7 +16,7 @@ const KEYS = [
   'role', 'freeRole', 'location', 'staffProfile', 'invitation',
   'ownerNotification', 'memberNotification', 'failedNotification', 'audit',
   'billingProduct', 'billingPurchase',
-  'freeCourse', 'freeStaff', 'secondTrainer',
+  'freeCourse', 'freeStaff', 'secondTrainer', 'managed',
 ] as const;
 export type Key = (typeof KEYS)[number];
 
@@ -170,6 +170,20 @@ async function seedStudio(
       tenant_id, user_id, role_id: systemRole.get(role), owner_rank,
     });
   }
+  // A person without login.
+  await add('users', {
+    id: own('managed'), firstName: 'managed', lastName: text,
+    managed_by_tenant_id: tenant_id,
+  });
+  await add('tenant_users', { tenant_id, user_id: own('managed') });
+  await add('tenant_user_roles', {
+    tenant_id, user_id: own('managed'), role_id: systemRole.get('MEMBER'),
+  });
+  await add('studio_persons', {
+    user_id: own('managed'), tenant_id, email: `${text}@example.invalid`,
+    phone: text, street: text, zip_code: '6460', city: text, remarks: text,
+    ahv_number: '7569217076985', health_insurer: text, insurance_number: text,
+  });
   for (const key of ['role', 'freeRole'] as const) {
     await add('roles', {
       id: own(key), tenant_id, name: `${text} ${key}`, is_system_role: false,

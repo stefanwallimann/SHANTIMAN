@@ -219,6 +219,102 @@ describe.skipIf(!database)('tenant isolation', () => {
     expect(await snapshot(db)).toEqual(before);
   });
 
+  describe('people without login', () => {
+    const owner = inStudio(id('A', 'owner'));
+    const managed = { userId: id('A', 'managed') };
+    const inCourse = { courseId: id('A', 'course') };
+
+    it('records, shows and changes a person', async () => {
+      const values = {
+        firstName: ' Lea ', lastName: 'Muster', email: 'lea@example.invalid',
+        phone: '+41 41 000 00 00', street: 'Weg 1', zipCode: '6460',
+        city: 'Altdorf', ahvNumber: '756.9217.0769.85', remarks: ' ',
+      };
+      const created =
+        await call('POST /studio-members/persons', owner, {}, values);
+      expect(created.status, created.text).toBe(201);
+      const { userId } = JSON.parse(created.text) as { userId: string };
+      const show = async () => JSON.parse((await call(
+        'GET /studio-members/persons/:userId', owner, { userId },
+      )).text) as object;
+      expect(await show()).toMatchObject({
+        userId, firstName: 'Lea', ahvNumber: '7569217076985', remarks: null,
+        healthInsurer: null,
+      });
+
+      const { ahvNumber: _ahvNumber, ...rest } = values;
+      const changed = await call(
+        'PUT /studio-members/persons/:userId', owner, { userId },
+        { ...rest, city: 'Zug', healthInsurer: 'Kasse' },
+      );
+      expect(changed.status, changed.text).toBe(204);
+      expect(await show()).toMatchObject({
+        city: 'Zug', healthInsurer: 'Kasse', ahvNumber: null,
+      });
+
+      const list = (await call('GET /studio-members', owner)).text;
+      expect(JSON.parse(list)).toContainEqual(expect.objectContaining({
+        userId, email: 'lea@example.invalid', hasLogin: false,
+      }));
+      // Insurance data only in the record itself.
+      expect(list).not.toContain('Kasse');
+    });
+
+    it('takes part in courses, without notifications', async () => {
+      const added = await call(
+        'POST /courses/:courseId/enrollments/manual', owner, inCourse, managed,
+      );
+      expect(added.status, added.text).toBe(201);
+      const present = await call(
+        'POST /courses/:courseId/lessons/:lessonId/attendance/:userId', owner,
+        { ...inCourse, lessonId: id('A', 'pastLesson'), ...managed },
+        { status: 'PRESENT' },
+      );
+      expect(present.status, present.text).toBe(201);
+      const ended =
+        await call('DELETE /studio-members/:userId', owner, managed);
+      expect(ended.status, ended.text).toBe(204);
+      expect(await db.query(
+        'SELECT 1 FROM notifications WHERE user_id = $1', [managed.userId],
+      )).toEqual([]);
+      expect((await call(
+        'GET /studio-members/persons/:userId', owner, managed,
+      )).status).toBe(404);
+    });
+
+    it('cannot get a role that needs a login', async () => {
+      expect((await call('GET /users', owner)).text)
+        .not.toContain(managed.userId);
+      const staff = await call('POST /studio-staff', owner, {}, managed);
+      expect(staff.status, staff.text).toBe(409);
+      await db.query(
+        `DELETE FROM tenant_user_roles WHERE owner_rank = 'SECONDARY'`,
+      );
+      const secondary =
+        await call('POST /studio-owners/secondary', owner, {}, managed);
+      expect(secondary.status, secondary.text).toBe(409);
+    });
+
+    it('is closed to staff and to members with a login', async () => {
+      for (const key of ['staff', 'member'] as const) {
+        expect((await call('GET /studio-members/persons/:userId',
+          inStudio(id('A', key)), managed)).status).toBe(403);
+      }
+      expect((await call('GET /studio-members/persons/:userId', owner,
+        { userId: id('A', 'member') })).status).toBe(404);
+    });
+
+    it('has no email or password in users', async () => {
+      await expect(db.query(
+        `UPDATE users SET email = 'x@example.invalid' WHERE id = $1`,
+        [managed.userId],
+      )).rejects.toThrow('ck_users_login');
+      await expect(db.query(
+        'UPDATE users SET email = NULL WHERE id = $1', [id('A', 'member')],
+      )).rejects.toThrow('ck_users_login');
+    });
+  });
+
   describe('without self-service', () => {
     const admin = { sub: PEOPLE.admin, tenantId: null };
     const account = { sub: id('A', 'member'), tenantId: null };

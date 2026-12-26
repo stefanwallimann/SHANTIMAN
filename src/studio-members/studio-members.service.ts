@@ -15,6 +15,8 @@ export interface StudioMember extends AffectedCourses {
   firstName: string;
   lastName: string;
   email: string;
+  /** False for a person whom only the studio administers. */
+  hasLogin: boolean;
 }
 
 const AFFECTED = `
@@ -34,9 +36,13 @@ export class StudioMembersService {
   /** Plain members only: owners and staff are managed through their role. */
   async findMembers(tenantId: string): Promise<StudioMember[]> {
     return this.dataSource.query(
-      `SELECT u.id AS "userId", u."firstName", u."lastName", u.email, ${AFFECTED}
+      `SELECT u.id AS "userId", u."firstName", u."lastName",
+              COALESCE(u.email, sp.email) AS email,
+              u.managed_by_tenant_id IS NULL AS "hasLogin", ${AFFECTED}
        FROM tenant_users tu
        INNER JOIN users u ON u.id = tu.user_id AND u.deleted_at IS NULL
+       LEFT JOIN studio_persons sp
+         ON sp.tenant_id = tu.tenant_id AND sp.user_id = tu.user_id
        WHERE tu.tenant_id = $1 AND tu.status = 'ACTIVE'
          AND NOT EXISTS (
            SELECT 1 FROM tenant_user_roles tur

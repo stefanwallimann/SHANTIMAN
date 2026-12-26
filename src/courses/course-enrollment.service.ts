@@ -424,9 +424,12 @@ export class CourseEnrollmentService {
 
     return this.dataSource.query(
       `SELECT u.id AS "userId", u."firstName", u."lastName",
-              CASE WHEN $3::boolean THEN u.email END AS "email"
+              CASE WHEN $3::boolean THEN COALESCE(u.email, sp.email) END
+                AS "email"
        FROM tenant_users tu
        INNER JOIN users u ON u.id = tu.user_id
+       LEFT JOIN studio_persons sp
+         ON sp.tenant_id = tu.tenant_id AND sp.user_id = tu.user_id
        WHERE tu.tenant_id = $1 AND tu.status = 'ACTIVE'
          AND u."isActive"
          AND NOT EXISTS (
