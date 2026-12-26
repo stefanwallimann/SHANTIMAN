@@ -1,4 +1,5 @@
 import {
+  BadRequestException,
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
@@ -288,6 +289,11 @@ export class MembershipsService {
       );
     }
 
+    await this.assertActiveStudioMember(
+      tenantId,
+      dto.userId,
+    );
+
     const startsAt =
       new Date(dto.startsAt);
 
@@ -363,5 +369,24 @@ export class MembershipsService {
     }
 
     return membership;
+  }
+
+  /** Ended studio memberships stay in tenant_users, so check the status. */
+  private async assertActiveStudioMember(
+    tenantId: string,
+    userId: string,
+  ) {
+    const members: unknown[] =
+      await this.membershipsRepository.manager.query(
+        `SELECT 1 FROM tenant_users
+         WHERE tenant_id = $1 AND user_id = $2 AND status = 'ACTIVE'`,
+        [tenantId, userId],
+      );
+
+    if (members.length === 0) {
+      throw new BadRequestException(
+        'User is not an active member of this studio',
+      );
+    }
   }
 }

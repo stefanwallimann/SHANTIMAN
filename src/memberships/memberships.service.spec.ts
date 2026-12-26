@@ -7,6 +7,7 @@ import {
 } from 'vitest';
 
 import {
+  BadRequestException,
   NotFoundException,
 } from '@nestjs/common';
 
@@ -35,6 +36,9 @@ describe(
         findOne: vi.fn(),
         save: vi.fn(v => v),
         create: vi.fn(v => v),
+        manager: {
+          query: vi.fn().mockResolvedValue([{}]),
+        },
       };
 
       productsRepository = {
@@ -229,6 +233,41 @@ describe(
         ).rejects.toThrow(
           NotFoundException,
         );
+      },
+    );
+
+    it(
+      'create rejects users without an active studio membership',
+      async () => {
+
+        productsRepository.findOne
+          .mockResolvedValue({
+            id: 'p1',
+            type: MembershipProductType.CREDIT_PACK,
+          });
+
+        membershipsRepository.manager.query
+          .mockResolvedValue([]);
+
+        await expect(
+          service.create(
+            {
+              userId: 'u1',
+              membershipProductId: 'p1',
+              startsAt: '2026-01-01',
+            } as any,
+            'tenant',
+          ),
+        ).rejects.toThrow(
+          BadRequestException,
+        );
+
+        const [sql, params] =
+          membershipsRepository.manager.query.mock.calls[0];
+        expect(sql).toContain(`status = 'ACTIVE'`);
+        expect(params).toEqual(['tenant', 'u1']);
+        expect(membershipsRepository.save).not.toHaveBeenCalled();
+        expect(transactionsRepository.save).not.toHaveBeenCalled();
       },
     );
 
