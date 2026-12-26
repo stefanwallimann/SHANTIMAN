@@ -57,7 +57,6 @@ import { MembershipsModule } from './memberships/memberships.module.js';
 import { RemindersModule } from './reminders/reminders.module.js';
 import { Notification } from './notifications/entities/notification.entity.js';
 
-import { RegistrationRequest } from './registration/entities/registration-request.entity.js';
 
 import { EmailVerification } from './email-verifications/entities/email-verification.entity.js';
 
@@ -147,7 +146,6 @@ import { DatabaseLogger } from './common/safe-logging.js';
         MembershipTransaction,
 
         Notification,
-        RegistrationRequest,
         EmailVerification,
         PasswordReset,
         AuditLog,

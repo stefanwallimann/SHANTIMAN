@@ -253,5 +253,22 @@ describe(
         );
       },
     );
+
+    it('stores and looks up addresses in one spelling', async () => {
+      repository.create.mockImplementation((v: unknown) => v);
+      repository.save.mockImplementation((v: unknown) => v);
+      const { email } = await service.create({
+        email: ' Anna@Example.invalid ',
+        password: 'twelve-chars-long',
+        firstName: 'Anna',
+        lastName: 'Muster',
+      });
+      expect(email).toBe('anna@example.invalid');
+
+      await service.findByEmail('ANNA@example.invalid ');
+      expect(repository.findOne).toHaveBeenCalledWith(
+        expect.objectContaining({ where: { email: 'anna@example.invalid' } }),
+      );
+    });
   },
 );

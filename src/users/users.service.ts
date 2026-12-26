@@ -8,6 +8,9 @@ import { User } from './entities/user.entity.js';
 import { CreateUserDto } from './dto/create-user.dto.js';
 import { UpdateProfileDto } from './dto/update-profile.dto.js';
 
+/** Addresses are stored in this form; the unique index relies on it. */
+const normalizeEmail = (email: string) => email.trim().toLowerCase();
+
 @Injectable()
 export class UsersService {
   constructor(
@@ -43,7 +46,7 @@ export class UsersService {
     );
 
     const user = this.usersRepository.create({
-      email: createUserDto.email,
+      email: normalizeEmail(createUserDto.email),
       firstName: createUserDto.firstName,
       lastName: createUserDto.lastName,
       passwordHash,
@@ -105,7 +108,7 @@ export class UsersService {
   async findByEmail(email: string) {
     return this.usersRepository.findOne({
       where: {
-        email,
+        email: normalizeEmail(email),
       },
       relations: {
         roles: {
