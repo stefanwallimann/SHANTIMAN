@@ -8,6 +8,7 @@ import {
   notifyEnrollmentRequested,
   notifyLessonCancelled,
   notifyLessonChanged,
+  notifyMembershipEnded,
   notifyMessagePublished,
   notifyReplacementReleased,
 } from './course-notifications.js';
@@ -49,6 +50,22 @@ describe('course notifications', () => {
       type: 'ENROLLMENT_REQUESTED',
       message: 'Anna Muster möchte am Kurs «Yoga» teilnehmen.',
     })]);
+  });
+
+  it('reports an ended membership to the other side', async () => {
+    const { db, manager, sent } = setup();
+    manager.query.mockResolvedValueOnce([{ name: 'Yoga Zug' }]);
+    await notifyMembershipEnded(db, 'tenant', 'anna', 'owner');
+    manager.query
+      .mockResolvedValueOnce([{ userId: 'owner' }, { userId: 'second' }])
+      .mockResolvedValueOnce([{ name: 'Anna Muster' }]);
+    await notifyMembershipEnded(db, 'tenant', 'anna', 'anna');
+
+    expect(sent()).toMatchObject([
+      { userId: 'anna', courseId: null, tenantId: 'tenant', type: 'MEMBERSHIP_ENDED' },
+      { userId: 'owner', message: 'Anna Muster ist aus dem Studio ausgetreten.' },
+      { userId: 'second' },
+    ]);
   });
 
   it('skips the actor and deleted users', async () => {

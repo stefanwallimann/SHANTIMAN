@@ -17,6 +17,7 @@ import { NotificationType } from './enums/notification-type.enum.js';
  */
 
 type CourseRef = Pick<Course, 'id' | 'tenantId' | 'title'>;
+type Origin = Pick<Course, 'tenantId'> & { id: string | null };
 type LessonRef = Pick<Lesson, 'startsAt' | 'locationOverride'>;
 
 interface Content {
@@ -27,7 +28,7 @@ interface Content {
 
 async function notify(
   manager: EntityManager,
-  course: CourseRef,
+  course: Origin,
   userIds: Array<string | null>,
   actorId: string,
   content: Content,
@@ -149,6 +150,43 @@ export async function notifyEnrollmentEnded(
     type: NotificationType.ENROLLMENT_ENDED,
     title: 'Teilnahme beendet',
     message: `Deine Teilnahme am Kurs «${course.title}» wurde beendet.`,
+  });
+}
+
+/** Tells the member, or the owners when the member left. */
+export async function notifyMembershipEnded(
+  manager: EntityManager, tenantId: string, userId: string, actorId: string,
+): Promise<void> {
+  const origin = { id: null, tenantId };
+  if (userId !== actorId) {
+    const [studio]: Array<{ name: string }> = await manager.query(
+      'SELECT name FROM tenants WHERE id = $1', [tenantId],
+    );
+    await notify(manager, origin, [userId], actorId, {
+      type: NotificationType.MEMBERSHIP_ENDED,
+      title: 'Mitgliedschaft beendet',
+      message: `Das Studio «${studio?.name ?? ''}» hat deine Mitgliedschaft ` +
+        'beendet.',
+    });
+    return;
+  }
+
+  const owners: Array<{ userId: string }> = await manager.query(
+    `SELECT tur.user_id AS "userId"
+     FROM tenant_user_roles tur
+     INNER JOIN roles r ON r.id = tur.role_id AND r.is_system_role
+     WHERE tur.tenant_id = $1 AND r.name = 'BUSINESS_OWNER'`,
+    [tenantId],
+  );
+  const [user]: Array<{ name: string }> = await manager.query(
+    `SELECT concat_ws(' ', "firstName", "lastName") AS name
+     FROM users WHERE id = $1`,
+    [userId],
+  );
+  await notify(manager, origin, owners.map(owner => owner.userId), actorId, {
+    type: NotificationType.MEMBERSHIP_ENDED,
+    title: 'Austritt',
+    message: `${user?.name || 'Ein Mitglied'} ist aus dem Studio ausgetreten.`,
   });
 }
 

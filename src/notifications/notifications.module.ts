@@ -13,6 +13,7 @@ import {
 } from './notifications.service.js';
 
 import {
+  MyNotificationsController,
   NotificationsController,
 } from './notifications.controller.js';
 
@@ -24,6 +25,7 @@ import {
   ],
 
   controllers: [
+    MyNotificationsController,
     NotificationsController,
   ],
 

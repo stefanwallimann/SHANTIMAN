@@ -91,8 +91,7 @@ export class StudiosService {
 
     return {
       ...studio,
-      isMember: roles.length > 0,
-      canRequest: roles.length === 0 || roles.includes('MEMBER'),
+      ...this.access(roles),
       courses,
     };
   }
@@ -122,7 +121,8 @@ export class StudiosService {
       [studioId, courseId],
     );
 
-    return { ...course, lessons };
+    const { roles } = await this.roleResolver.resolve(studioId, userId);
+    return { ...course, ...this.access(roles), lessons };
   }
 
   async requestEnrollment(
@@ -152,6 +152,13 @@ export class StudiosService {
       'SELECT 1 FROM tenants WHERE id = $1 AND is_active', [studioId],
     );
     if (active.length === 0) throw new ForbiddenException('Studio inactive');
+  }
+
+  private access(roles: string[]) {
+    return {
+      isMember: roles.length > 0,
+      canRequest: roles.length === 0 || roles.includes('MEMBER'),
+    };
   }
 
   private own(

@@ -323,6 +323,8 @@ export class CourseEnrollmentService {
 
       const membership = await manager.getRepository(TenantUser).findOne({
         where: { tenantId, userId, status: 'ACTIVE' },
+        // Serializes with endStudioMembership.
+        lock: { mode: 'pessimistic_read' },
       });
 
       if (membership === null) {

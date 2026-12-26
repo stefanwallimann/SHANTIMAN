@@ -37,4 +37,7 @@ export enum NotificationType {
 
   LESSON_REPLACEMENT =
     'LESSON_REPLACEMENT',
+
+  MEMBERSHIP_ENDED =
+    'MEMBERSHIP_ENDED',
 }

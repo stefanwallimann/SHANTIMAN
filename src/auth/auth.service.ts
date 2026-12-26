@@ -178,13 +178,25 @@ export class AuthService {
       throw new ForbiddenException('No access to this studio');
     }
 
+    return this.replaceSession(session, studio);
+  }
+
+  /** Session without a studio, for a user who has just left theirs. */
+  async leaveStudio(session: Session) {
+    return this.replaceSession(session, ACCOUNT_ONLY);
+  }
+
+  private async replaceSession(
+    session: Session,
+    access: Parameters<AuthService['issueToken']>[1],
+  ) {
     const expiresIn = session.exp - Math.floor(Date.now() / 1000);
     if (!(expiresIn > 0)) {
       throw new UnauthorizedException('Session expired');
     }
 
     return this.issueToken(
-      { id: session.userId, email: session.email }, studio, expiresIn,
+      { id: session.userId, email: session.email }, access, expiresIn,
     );
   }
 

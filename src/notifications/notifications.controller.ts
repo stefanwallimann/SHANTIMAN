@@ -18,40 +18,46 @@ import { TenantContextGuard } from '../auth/guards/tenant-context.guard.js';
 import { NotificationsService } from './notifications.service.js';
 
 /**
- * Everyone reads and marks only their own notifications. The studio-wide
- * views are for the BUSINESS_OWNER.
+ * Everyone reads and marks only their own notifications, of all studios and
+ * without a studio session too.
  */
 @Controller('notifications')
-@UseGuards(JwtAuthGuard, TenantContextGuard, RolesGuard)
-export class NotificationsController {
+@UseGuards(JwtAuthGuard)
+export class MyNotificationsController {
   constructor(private readonly service: NotificationsService) {}
 
   @Get('mine')
-  mine(@TenantId() tenantId: string, @UserId() userId: string) {
-    return this.service.findForUser(tenantId, userId);
+  mine(@UserId() userId: string, @TenantId() tenantId: string | null) {
+    return this.service.findMine(userId, tenantId);
   }
 
   @Get('mine/unread-count')
-  async unreadCount(@TenantId() tenantId: string, @UserId() userId: string) {
-    return { count: await this.service.countUnread(tenantId, userId) };
+  async unreadCount(@UserId() userId: string) {
+    return { count: await this.service.countUnread(userId) };
   }
 
   @Patch('mine/read')
   @HttpCode(204)
-  async readAll(@TenantId() tenantId: string, @UserId() userId: string) {
-    await this.service.markAllRead(tenantId, userId);
+  async readAll(@UserId() userId: string) {
+    await this.service.markAllRead(userId);
   }
 
   @Patch(':id/read')
   async read(
     @Param('id', ParseUUIDPipe) id: string,
-    @TenantId() tenantId: string,
     @UserId() userId: string,
   ) {
-    const notification = await this.service.markRead(id, tenantId, userId);
+    const notification = await this.service.markRead(id, userId);
     if (!notification) throw new NotFoundException('Notification not found');
     return notification;
   }
+}
+
+/** The studio-wide views are for the BUSINESS_OWNER. */
+@Controller('notifications')
+@UseGuards(JwtAuthGuard, TenantContextGuard, RolesGuard)
+export class NotificationsController {
+  constructor(private readonly service: NotificationsService) {}
 
   @Roles('BUSINESS_OWNER')
   @Get('stats')

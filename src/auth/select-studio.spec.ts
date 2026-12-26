@@ -51,6 +51,13 @@ describe('Studio selection', () => {
     expect(options.expiresIn).toBeLessThanOrEqual(600);
   });
 
+  it('returns to a session without a studio', async () => {
+    await service.leaveStudio(session());
+    const [payload, options] = jwt.signAsync.mock.calls[0];
+    expect(payload).toMatchObject({ sub: 'u', tenantId: null, roles: [] });
+    expect(options.expiresIn).toBeLessThanOrEqual(600);
+  });
+
   it('rejects a foreign studio, a SUPER_ADMIN and an expired session', async () => {
     await expect(service.selectStudio(session(), 'c'))
       .rejects.toBeInstanceOf(ForbiddenException);

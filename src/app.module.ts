@@ -82,6 +82,7 @@ import { BillingModule } from './billing/billing.module.js';
 import { StudioRolesModule }
   from './studio-roles/studio-roles.module.js';
 
+import { StudioMembersModule } from './studio-members/studio-members.module.js';
 import { StudiosModule } from './studios/studios.module.js';
 import { DatabaseLogger } from './common/safe-logging.js';
 
@@ -90,6 +91,7 @@ import { DatabaseLogger } from './common/safe-logging.js';
     StudioRolesModule,
     CoursesModule,
     StudiosModule,
+    StudioMembersModule,
     LessonsModule,
     CourseMessagesModule,
     TenantRegistrationModule,

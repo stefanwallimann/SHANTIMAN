@@ -6,7 +6,9 @@ import { ROLES_KEY } from '../auth/decorators/roles.decorator.js';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard.js';
 import { RolesGuard } from '../auth/guards/roles.guard.js';
 import { TenantContextGuard } from '../auth/guards/tenant-context.guard.js';
-import { NotificationsController } from './notifications.controller.js';
+import {
+  MyNotificationsController, NotificationsController,
+} from './notifications.controller.js';
 import { NotificationsService } from './notifications.service.js';
 
 const rolesOf = (method: keyof NotificationsController) =>
@@ -24,22 +26,41 @@ describe('Notifications access', () => {
     expect(rolesOf(method)).toEqual(['BUSINESS_OWNER']);
   });
 
-  it.each(['mine', 'unreadCount', 'readAll', 'read'] as const)(
-    'opens %s to every studio user', method => {
-      expect(rolesOf(method)).toBeUndefined();
-    },
-  );
+  it('opens the own notifications without a studio session', () => {
+    expect(Reflect.getMetadata(GUARDS_METADATA, MyNotificationsController))
+      .toEqual([JwtAuthGuard]);
+  });
+
+  it('lists the own notifications of all studios', async () => {
+    const find = vi.fn().mockResolvedValue([
+      { id: '1', tenantId: 'a' }, { id: '2', tenantId: 'b' },
+    ]);
+    const query = vi.fn().mockResolvedValue([
+      { id: 'a', name: 'Aare', isMember: true },
+      { id: 'b', name: 'Birs', isMember: false },
+    ]);
+    const service = new NotificationsService(
+      { find, manager: { query } } as any,
+    );
+    await expect(service.findMine('user', 'a')).resolves.toEqual([
+      { id: '1', tenantId: 'a', studioName: 'Aare', isMember: true, isCurrentStudio: true },
+      { id: '2', tenantId: 'b', studioName: 'Birs', isMember: false, isCurrentStudio: false },
+    ]);
+    expect(find).toHaveBeenCalledWith(
+      expect.objectContaining({ where: { userId: 'user' } }),
+    );
+  });
 
   it('marks only own notifications as read', async () => {
     const repository = { findOne: vi.fn().mockResolvedValue(null), save: vi.fn() };
-    const controller = new NotificationsController(
+    const controller = new MyNotificationsController(
       new NotificationsService(repository as any),
     );
 
-    await expect(controller.read('id', 'tenant', 'user'))
+    await expect(controller.read('id', 'user'))
       .rejects.toThrow(NotFoundException);
     expect(repository.findOne).toHaveBeenCalledWith({
-      where: { id: 'id', tenantId: 'tenant', userId: 'user' },
+      where: { id: 'id', userId: 'user' },
     });
     expect(repository.save).not.toHaveBeenCalled();
   });

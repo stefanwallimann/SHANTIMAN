@@ -126,29 +126,49 @@ export class NotificationsService {
     });
   }
 
-  async countUnread(
-    tenantId: string,
-    userId: string,
-  ) {
-    return this.repository.count({
-      where: {
-        tenantId,
-        userId,
-        status: Not(NotificationStatus.READ),
-      },
+  /**
+   * Own notifications of all studios, also without a membership there.
+   * isMember tells whether the user can enter the studio.
+   */
+  async findMine(userId: string, currentTenantId: string | null) {
+    const notifications = await this.repository.find({
+      where: { userId },
+      order: { createdAt: 'DESC' },
+      take: 100,
+    });
+    if (notifications.length === 0) return [];
+
+    const studios: Array<{ id: string; name: string; isMember: boolean }> =
+      await this.repository.manager.query(
+        `SELECT t.id, t.name, EXISTS (
+           SELECT 1 FROM tenant_users tu
+           WHERE tu.tenant_id = t.id AND tu.user_id = $1
+             AND tu.status = 'ACTIVE'
+         ) AS "isMember"
+         FROM tenants t WHERE t.id = ANY($2::uuid[])`,
+        [userId, [...new Set(notifications.map(({ tenantId }) => tenantId))]],
+      );
+    const byId = new Map(studios.map(studio => [studio.id, studio]));
+
+    return notifications.map(notification => {
+      const studio = byId.get(notification.tenantId);
+      return Object.assign({}, notification, {
+        studioName: studio?.name ?? null,
+        isMember: studio?.isMember ?? false,
+        isCurrentStudio: notification.tenantId === currentTenantId,
+      });
     });
   }
 
-  async markAllRead(
-    tenantId: string,
-    userId: string,
-  ): Promise<void> {
+  async countUnread(userId: string) {
+    return this.repository.count({
+      where: { userId, status: Not(NotificationStatus.READ) },
+    });
+  }
+
+  async markAllRead(userId: string): Promise<void> {
     await this.repository.update(
-      {
-        tenantId,
-        userId,
-        status: Not(NotificationStatus.READ),
-      },
+      { userId, status: Not(NotificationStatus.READ) },
       { status: NotificationStatus.READ },
     );
   }
@@ -182,35 +202,15 @@ export class NotificationsService {
   }
 
 
-  async markRead(
-    id: string,
-    tenantId: string,
-    userId: string,
-  ) {
+  async markRead(id: string, userId: string) {
+    const notification = await this.repository.findOne({
+      where: { id, userId },
+    });
+    if (!notification) return null;
 
-    const notification =
-      await this.repository.findOne({
-        where: {
-          id,
-          tenantId,
-          userId,
-        },
-      });
-
-    if (!notification) {
-      return null;
-    }
-
-    notification.status =
-      'READ' as never;
-
-    return this.repository.save(
-      notification,
-    );
+    notification.status = NotificationStatus.READ;
+    return this.repository.save(notification);
   }
-
-
-
 
   private getDedupeDays(
     type: NotificationType,
